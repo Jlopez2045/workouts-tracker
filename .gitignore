@@ -1,0 +1,176 @@
+# ---------------------------------------------------------------------------
+# Secrets — never commit. Keep this block first; it is the costliest to miss.
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.template
+local.properties
+keystore.properties
+signing.properties
+secrets.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+google-services.json
+!app/src/*/google-services.json.example
+sentry.properties
+play-store-credentials.json
+service-account*.json
+
+# ---------------------------------------------------------------------------
+# Gradle
+# ---------------------------------------------------------------------------
+.gradle/
+build/
+!build-logic/
+!src/**/build/
+gradle-app.setting
+.gradletasknamecache
+# Wrapper: the jar and properties MUST be committed for reproducible builds.
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+
+# ---------------------------------------------------------------------------
+# Kotlin / JVM
+# ---------------------------------------------------------------------------
+.kotlin/
+*.class
+hs_err_pid*
+replay_pid*
+.cache/
+
+# ---------------------------------------------------------------------------
+# Android build outputs
+# ---------------------------------------------------------------------------
+*.apk
+*.aab
+*.aar
+*.ap_
+*.apks
+*.dex
+*.odex
+*.hprof
+output.json
+release/
+captures/
+.cxx/
+.externalNativeBuild/
+obj/
+bin/
+gen/
+out/
+# Baseline/startup profiles are generated but SHOULD be committed:
+!**/baseline-prof.txt
+!**/startup-prof.txt
+
+# ---------------------------------------------------------------------------
+# Android Studio / IntelliJ
+# Track shared project config, ignore per-developer state.
+# ---------------------------------------------------------------------------
+.idea/*
+!.idea/codeStyles/
+!.idea/inspectionProfiles/
+!.idea/runConfigurations/
+!.idea/icon.png
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/dictionaries/
+.idea/**/shelf/
+.idea/caches/
+.idea/libraries/
+.idea/modules.xml
+.idea/navEditor.xml
+.idea/assetWizardSettings.xml
+.idea/deploymentTargetSelector.xml
+.idea/deploymentTargetDropDown.xml
+.idea/appInsightsSettings.xml
+.idea/androidTestResultsUserPreferences.xml
+.idea/misc.xml
+.idea/gradle.xml
+.idea/compiler.xml
+.idea/jarRepositories.xml
+*.iml
+*.ipr
+*.iws
+
+# ---------------------------------------------------------------------------
+# Other editors
+# ---------------------------------------------------------------------------
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.swp
+*.swo
+*~
+\#*\#
+.\#*
+
+# ---------------------------------------------------------------------------
+# Nix / direnv
+# ---------------------------------------------------------------------------
+.direnv/
+.envrc.local
+result
+result-*
+# flake.lock is committed on purpose — it pins the toolchain.
+
+# ---------------------------------------------------------------------------
+# Test, coverage, lint & static analysis reports
+# ---------------------------------------------------------------------------
+*.exec
+*.ec
+jacoco.exec
+lint-results*.html
+lint-results*.xml
+lint-baseline-tmp.xml
+reports/
+test-results/
+# Baselines are intentionally tracked:
+!**/lint-baseline.xml
+!**/detekt-baseline.xml
+
+# ---------------------------------------------------------------------------
+# Compose / Room / KSP generated artifacts that escape build/
+# ---------------------------------------------------------------------------
+*_compose_metrics/
+*_compose_reports/
+schemas-tmp/
+# Room exported schemas are committed — they are the migration contract:
+!**/schemas/
+
+# ---------------------------------------------------------------------------
+# Profiling & crash dumps
+# ---------------------------------------------------------------------------
+*.trace
+*.perfetto-trace
+perf.data*
+heapdump*
+
+# ---------------------------------------------------------------------------
+# OS noise
+# ---------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ---------------------------------------------------------------------------
+# Logs & scratch
+# ---------------------------------------------------------------------------
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig
+*.rej

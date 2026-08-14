@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The muscle vocabulary. Shared, because the catalogue names muscles
+         and the dashboard reports on them, and two copies would drift. -->
+    <string name="muscle_group_chest">Chest</string>
+    <string name="muscle_group_back">Back</string>
+    <string name="muscle_group_shoulders">Shoulders</string>
+    <string name="muscle_group_arms">Arms</string>
+    <string name="muscle_group_legs">Legs</string>
+    <string name="muscle_group_core">Core</string>
+    <string name="muscle_upper_chest">Upper chest</string>
+    <string name="muscle_mid_chest">Mid chest</string>
+    <string name="muscle_lower_chest">Lower chest</string>
+    <string name="muscle_lats">Lats</string>
+    <string name="muscle_upper_traps">Upper traps</string>
+    <string name="muscle_mid_traps">Mid traps</string>
+    <string name="muscle_lower_traps">Lower traps</string>
+    <string name="muscle_rhomboids">Rhomboids</string>
+    <string name="muscle_erector_spinae">Erector spinae</string>
+    <string name="muscle_front_delt">Front delt</string>
+    <string name="muscle_side_delt">Side delt</string>
+    <string name="muscle_rear_delt">Rear delt</string>
+    <string name="muscle_rotator_cuff">Rotator cuff</string>
+    <string name="muscle_biceps">Biceps</string>
+    <string name="muscle_triceps">Triceps</string>
+    <string name="muscle_brachialis">Brachialis</string>
+    <string name="muscle_forearms">Forearms</string>
+    <string name="muscle_quads">Quads</string>
+    <string name="muscle_hamstrings">Hamstrings</string>
+    <string name="muscle_glutes">Glutes</string>
+    <string name="muscle_calves">Calves</string>
+    <string name="muscle_adductors">Adductors</string>
+    <string name="muscle_abductors">Abductors</string>
+    <string name="muscle_rectus_abdominis">Rectus abdominis</string>
+    <string name="muscle_obliques">Obliques</string>
+    <string name="muscle_transverse_abdominis">Transverse abdominis</string>
+</resources>

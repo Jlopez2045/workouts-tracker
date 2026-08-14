@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Every user-visible string in this feature. Compose reads these through
+      stringResource(), which is what makes the app translatable later without
+      hunting literals through composables.
+    -->
+
+    <!-- Exercise list -->
+    <string name="exercises_title">Exercises</string>
+    <string name="exercises_search">Search</string>
+    <string name="exercises_empty_headline">No exercises yet</string>
+    <string name="exercises_empty_action">Add the movements you train</string>
+    <string name="exercises_none_match">Nothing matches that search.</string>
+    <string name="exercises_create">New exercise</string>
+    <string name="exercises_more">More options</string>
+    <string name="exercises_add_variant">Add variant</string>
+    <string name="exercises_archive">Archive</string>
+    <string name="exercises_restore">Restore</string>
+    <string name="exercises_show_archived">Show archived</string>
+    <string name="exercises_hide_archived">Hide archived</string>
+    <string name="exercises_archived_badge">Archived</string>
+
+    <!-- Exercise editor -->
+    <string name="edit_title_new">New exercise</string>
+    <string name="edit_title_new_variant">New variant</string>
+    <string name="edit_title_edit">Edit exercise</string>
+    <string name="edit_back">Back</string>
+    <string name="edit_name">Name</string>
+    <string name="edit_weight_step">Weight step (kg)</string>
+    <string name="edit_weight_step_hint">One tap of the +/− buttons. Leave blank for the default.</string>
+    <string name="edit_notes">Notes</string>
+    <string name="edit_save">Save</string>
+    <string name="edit_saving">Saving\u2026</string>
+    <string name="edit_primary_title">Primary muscles</string>
+    <string name="edit_primary_subtitle">What the exercise is for</string>
+    <string name="edit_secondary_title">Secondary muscles</string>
+    <string name="edit_secondary_subtitle">What assists</string>
+
+    <!-- Errors: one mapping for every DataError, shared by both screens -->
+    <string name="error_not_found">That exercise no longer exists</string>
+    <string name="error_conflict">You already have an exercise with that name</string>
+    <string name="error_unexpected">Something went wrong</string>
+    <string name="error_name_blank">Name cannot be empty</string>
+    <string name="error_name_too_long">Name is too long</string>
+    <string name="error_primary_empty">Pick at least one primary muscle</string>
+    <string name="error_muscle_overlap">A muscle cannot be both primary and secondary</string>
+    <string name="error_parent_not_root">A variant cannot have variants of its own</string>
+
+    <!-- Muscle groups -->
+
+    <!-- Muscles -->
+
+</resources>

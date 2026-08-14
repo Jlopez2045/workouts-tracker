@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Every user-visible string belongs here, never inline in Kotlin. This is
+      what makes translation, and `lint`'s HardcodedText check, work.
+    -->
+    <string name="app_name">Android Base</string>
+    <string name="tab_exercises">Exercises</string>
+    <string name="tab_routines">Routines</string>
+    <string name="tab_history">History</string>
+    <string name="tab_notes">Notes</string>
+    <string name="tab_dashboard">Dashboard</string>
+</resources>

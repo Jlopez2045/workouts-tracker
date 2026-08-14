@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto Backup rules (Android 11 and below).
+  Default is "back up everything". Exclude anything containing tokens,
+  credentials, or device-specific ids.
+-->
+<full-backup-content>
+    <!-- <exclude domain="sharedpref" path="auth.xml" /> -->
+</full-backup-content>

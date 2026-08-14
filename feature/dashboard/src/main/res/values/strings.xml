@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="dashboard_title">Dashboard</string>
+    <plurals name="dashboard_range_weeks">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <string name="dashboard_settings">Settings</string>
+
+    <string name="dashboard_empty_headline">Nothing logged yet</string>
+    <string name="dashboard_empty_action">Finish a workout and this fills in</string>
+
+    <!-- Week -->
+    <string name="dashboard_week_title">This week</string>
+    <!-- Quantity is the planned count, which is what "sets" agrees with. -->
+    <plurals name="dashboard_week_sets">
+        <item quantity="one">%1$d of %2$d planned set</item>
+        <item quantity="other">%1$d of %2$d planned sets</item>
+    </plurals>
+    <string name="dashboard_week_quiet">Nothing yet this week</string>
+    <string name="dashboard_week_sessions">sessions</string>
+    <string name="dashboard_week_streak">week streak</string>
+    <string name="dashboard_week_tonnage">kg × reps</string>
+    <string name="dashboard_week_tonnage_note">Tonnage is here for interest — sets per muscle is the number that decides anything.</string>
+
+    <!-- Ready to progress -->
+    <string name="dashboard_progression_title">Ready to go up</string>
+    <plurals name="dashboard_progression_caption">
+        <item quantity="one">%1$d lift topped its rep range last time.</item>
+        <item quantity="other">%1$d lifts topped their rep range last time.</item>
+    </plurals>
+    <string name="dashboard_progression_step">%1$s → %2$s kg</string>
+    <!-- 8 to 12 is a range, not a quantity: nothing here agrees with a plural. -->
+    <string name="dashboard_progression_spoken" tools:ignore="PluralsCandidate">%1$s topped %2$d to %3$d last time. Try %4$s kg.</string>
+
+    <!-- Muscles -->
+    <string name="dashboard_muscles_title">Sets per muscle, per week</string>
+    <!-- Counts only muscles actually being trained. Counting the untrained ones
+         made this read "26 muscles are under target" forever, which is true,
+         useless and faintly accusing. -->
+    <plurals name="dashboard_muscles_caption">
+        <item quantity="one">%1$d of the muscles you train is under its target range.</item>
+        <item quantity="other">%1$d of the muscles you train are under their target range.</item>
+    </plurals>
+    <!-- CLDR English has no "zero" plural category, so an <item quantity="zero">
+         is never selected. The good-news case has to be its own string. -->
+    <string name="dashboard_muscles_all_met">Everything you train is inside its target range.</string>
+    <!-- Spoken to a screen reader, which cannot see the colour of a bar. -->
+    <string name="dashboard_standing_under">sets a week, under target</string>
+    <string name="dashboard_standing_within">sets a week, on target</string>
+    <string name="dashboard_standing_over">sets a week, above target</string>
+    <string name="dashboard_standing_untargeted">sets a week, no target</string>
+    <string name="dashboard_show_all">Show every muscle</string>
+    <string name="dashboard_show_worked">Show only what was trained</string>
+
+    <!-- Momentum -->
+    <string name="dashboard_momentum_title">Are the lifts moving</string>
+    <string name="dashboard_momentum_caption">Estimated max, read from your logged reps and effort.</string>
+    <!-- "no change this window can detect", not "has not moved": a four-week
+         estimate carries several percent of error, and a lifter progressing
+         normally gains less than that. Claiming a stall would usually be wrong. -->
+    <plurals name="dashboard_momentum_plateau">
+        <item quantity="one">%1$d lift shows no change this window can detect.</item>
+        <item quantity="other">%1$d lifts show no change this window can detect.</item>
+    </plurals>
+    <plurals name="dashboard_momentum_notes">
+        <item quantity="one">%1$d note on this</item>
+        <item quantity="other">%1$d notes on this</item>
+    </plurals>
+    <string name="dashboard_kilos">%1$s kg</string>
+
+    <!-- Execution -->
+    <string name="dashboard_execution_title">How the plan actually went</string>
+    <string name="dashboard_execution_faithful">Sessions are being run close to as written.</string>
+    <string name="dashboard_execution_partial">Some planned sets are not getting done.</string>
+    <string name="dashboard_execution_rushing">Rests are running short of what you programmed.</string>
+    <string name="dashboard_execution_adherence">sets done</string>
+    <string name="dashboard_execution_rest">of planned rest</string>
+    <string name="dashboard_execution_swaps">swapped</string>
+    <!-- Quantity is the session count, the last word in the sentence. -->
+    <plurals name="dashboard_execution_detail">
+        <item quantity="one">%1$d of %2$d sets across %3$d session</item>
+        <item quantity="other">%1$d of %2$d sets across %3$d sessions</item>
+    </plurals>
+
+    <!-- Effort -->
+    <string name="dashboard_effort_title">How hard it felt</string>
+    <string name="dashboard_effort_on_target">Effort is landing where you programmed it.</string>
+    <string name="dashboard_effort_harder">You are training closer to failure than planned.</string>
+    <string name="dashboard_effort_easier">You are leaving more in the tank than planned.</string>
+    <string name="dashboard_effort_untargeted">No sets prescribe an RIR target yet.</string>
+    <string name="dashboard_effort_logged">RIR logged</string>
+    <string name="dashboard_effort_target">RIR planned</string>
+
+    <!-- Consistency -->
+    <string name="dashboard_consistency_title">Showing up</string>
+    <string name="dashboard_consistency_none">No sessions in the last twelve weeks.</string>
+    <plurals name="dashboard_consistency_caption">
+        <item quantity="one">%1$d session in the last twelve weeks.</item>
+        <item quantity="other">%1$d sessions in the last twelve weeks.</item>
+    </plurals>
+    <!-- Quantity is the grid length, which is the noun "days" agrees with. -->
+    <plurals name="dashboard_consistency_spoken">
+        <item quantity="one">Trained on %1$d of the last %2$d day.</item>
+        <item quantity="other">Trained on %1$d of the last %2$d days.</item>
+    </plurals>
+    <plurals name="dashboard_consistency_streak">
+        <item quantity="one">%1$d week in a row</item>
+        <item quantity="other">%1$d weeks in a row</item>
+    </plurals>
+
+    <!-- Records -->
+    <string name="dashboard_records_title">Recent records</string>
+    <string name="dashboard_records_caption">All time, not just this window.</string>
+    <string name="dashboard_records_heaviest">%1$s kg × %2$d</string>
+    <string name="dashboard_records_estimated">%1$s kg est.</string>
+    <string name="dashboard_error_headline">Could not read your training</string>
+    <string name="dashboard_error_action">Pull down to try again</string>
+</resources>

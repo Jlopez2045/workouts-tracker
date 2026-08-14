@@ -1,0 +1,75 @@
+# Overrides on top of detekt's defaults (buildUponDefaultConfig = true).
+#
+# This file exists to make the AGENTS.md limits enforceable. ktlint checks
+# formatting only — nothing was measuring function length or complexity before.
+
+build:
+  maxIssues: 0
+
+complexity:
+  LongMethod:
+    active: true
+    # AGENTS.md: "Functions under 50 lines, single responsibility".
+    threshold: 50
+    ignoreAnnotated: ['Preview', 'ThemePreviews']
+  CyclomaticComplexMethod:
+    active: true
+    # AGENTS.md: "Cyclomatic complexity < 10 per function".
+    threshold: 10
+    ignoreAnnotated: ['Composable']
+    # An exhaustive `when` mapping an enum to labels has one branch per constant
+    # and a real complexity of one. Counting each arm would push every such
+    # mapping over the limit and pressure it into a Map, which would silently
+    # lose the compiler's exhaustiveness check — the reason it is a `when`.
+    ignoreSimpleWhenEntries: true
+  LongParameterList:
+    active: true
+    functionThreshold: 7
+    constructorThreshold: 8
+    # A composable taking state plus its callbacks is the documented Compose
+    # pattern, not an accident.
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    active: true
+    thresholdInFiles: 20
+    thresholdInClasses: 20
+    # A DAO is one function per query by construction — splitting one in half to
+    # satisfy a count would scatter a single table's access across two types.
+    thresholdInInterfaces: 20
+    ignoreAnnotatedFunctions: ['Composable']
+
+naming:
+  MatchingDeclarationName:
+    # `*Navigation.kt` is named for what it contributes — a feature's routes and
+    # its NavGraphBuilder extension — not for whichever single route it holds.
+    excludes: ['**/*Navigation.kt']
+  FunctionNaming:
+    # Composables are PascalCase by convention.
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][_A-Za-z0-9]*'
+
+style:
+  MagicNumber:
+    # dp/sp literals in composables are layout, not magic constants.
+    ignoreAnnotated: ['Composable', 'Preview', 'ThemePreviews']
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+  ReturnCount:
+    active: true
+    max: 4
+  UnusedPrivateMember:
+    active: true
+    # @Preview functions are invoked by the tooling, never by our code.
+    ignoreAnnotated: ['Preview', 'ThemePreviews', 'Composable']
+  MaxLineLength:
+    maxLineLength: 120
+    excludes: ['**/test/**', '**/androidTest/**']
+
+exceptions:
+  TooGenericExceptionCaught:
+    # The repository deliberately catches Throwable at the storage edge and maps
+    # it to DataError — that is the design, not a smell.
+    excludes: ['**/core/data/**']
+  SwallowedException:
+    excludes: ['**/core/data/**']

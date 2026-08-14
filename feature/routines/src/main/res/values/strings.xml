@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Routine list -->
+    <string name="routines_title">Routines</string>
+    <string name="routines_empty_headline">No routines yet</string>
+    <string name="routines_empty_action">Plan your first workout</string>
+    <string name="routines_create">New routine</string>
+    <string name="routines_more">More options</string>
+    <string name="routines_duplicate">Duplicate</string>
+    <string name="routines_start">Start workout</string>
+    <string name="routines_copy">Copy as text</string>
+    <string name="routines_copied">Routine copied</string>
+    <string name="routines_archive">Archive</string>
+    <string name="routines_restore">Restore</string>
+    <string name="routines_show_archived">Show archived</string>
+    <string name="routines_hide_archived">Hide archived</string>
+    <string name="routines_archived_badge">Archived</string>
+    <plurals name="routines_summary">
+        <item quantity="one">%1$d exercise · ~%2$d min</item>
+        <item quantity="other">%1$d exercises · ~%2$d min</item>
+    </plurals>
+
+    <!-- Routine editor -->
+    <string name="routine_edit_new">New routine</string>
+    <string name="routine_edit_existing">Edit routine</string>
+    <string name="routine_edit_back">Back</string>
+    <string name="routine_edit_name">Name</string>
+    <string name="routine_edit_notes">Notes</string>
+    <string name="routine_edit_note">Note</string>
+    <string name="routine_edit_notes_placeholder">Cues, e.g. elbows tucked</string>
+    <string name="routine_edit_save">Save</string>
+    <string name="routine_edit_saving">Saving…</string>
+    <string name="routine_edit_add_exercise">Add exercise</string>
+    <string name="routine_edit_no_entries">No exercises yet. Add one to get started.</string>
+    <string name="routine_edit_remove_entry">Remove</string>
+    <string name="routine_edit_move_up">Move up</string>
+    <string name="routine_edit_move_down">Move down</string>
+    <string name="routine_edit_superset_badge">Superset</string>
+    <string name="routine_edit_merge_up">Merge into previous</string>
+    <string name="routine_edit_round_rest">Between rounds %1$s</string>
+    <plurals name="routine_edit_rounds">
+        <item quantity="one">%1$d round</item>
+        <item quantity="other">%1$d rounds</item>
+    </plurals>
+    <string name="routine_edit_rest">Rest %1$s</string>
+    <string name="routine_edit_add_set">Add set</string>
+    <string name="routine_edit_add_rest">Add rest</string>
+    <string name="routine_edit_remove_rest">Remove rest</string>
+    <string name="routine_edit_remove_set">Remove set</string>
+    <string name="routine_edit_move_set_up">Move up within the block</string>
+    <string name="routine_edit_move_set_down">Move down within the block</string>
+    <string name="routine_edit_pick_exercise">Pick an exercise</string>
+    <string name="routine_edit_cancel">Cancel</string>
+
+    <!-- Set descriptions -->
+    <string name="set_type_warmup">Warm-up</string>
+    <string name="set_type_working">Working</string>
+    <string name="set_type_backoff">Back-off</string>
+    <string name="set_type_drop">Drop</string>
+    <plurals name="reps_exactly">
+        <item quantity="one">%1$d rep</item>
+        <item quantity="other">%1$d reps</item>
+    </plurals>
+    <plurals name="reps_range">
+        <item quantity="one">%1$d–%2$d rep</item>
+        <item quantity="other">%1$d–%2$d reps</item>
+    </plurals>
+    <string name="reps_amrap">AMRAP</string>
+    <string name="effort_distance">%1$d m</string>
+    <plurals name="effort_calories">
+        <item quantity="one">%1$d kcal</item>
+        <item quantity="other">%1$d kcal</item>
+    </plurals>
+    <string name="error_routine_rounds">Rounds must be between 1 and 99</string>
+    <string name="error_routine_exercise">Pick an exercise for every set</string>
+    <string name="reps_timed">%1$d s</string>
+    <string name="load_absolute">%1$s kg</string>
+    <string name="load_percent">%1$d%% 1RM</string>
+    <string name="load_percent_working">%1$d%% of working weight</string>
+    <string name="load_rir">%1$s in reserve</string>
+    <string name="load_bodyweight">Bodyweight</string>
+    <string name="load_bodyweight_plus">BW + %1$s kg</string>
+    <string name="load_unspecified">—</string>
+
+    <!-- Short labels for the set editor's kind pickers -->
+    <string name="effort_kind_reps">Reps</string>
+    <string name="effort_kind_range">Range</string>
+    <string name="effort_kind_amrap">AMRAP</string>
+    <string name="effort_kind_time">Time</string>
+    <string name="effort_kind_distance">Distance</string>
+    <string name="effort_kind_calories">Calories</string>
+    <string name="field_metres">m</string>
+    <string name="field_kcal">kcal</string>
+    <string name="load_kind_absolute">kg</string>
+    <string name="load_kind_percent">% 1RM</string>
+    <string name="load_kind_percent_working">% working</string>
+    <string name="load_kind_rir">RIR</string>
+    <string name="load_kind_bodyweight">BW+</string>
+    <string name="load_kind_unspecified">None</string>
+    <string name="field_reps">reps</string>
+    <string name="field_min">min</string>
+    <string name="field_max">max</string>
+    <string name="field_seconds">sec</string>
+    <string name="field_kg">kg</string>
+    <string name="field_percent">%</string>
+    <string name="field_rir">Reps in reserve</string>
+    <string name="field_added_kg">+kg</string>
+
+    <!-- Editing sheets -->
+    <string name="sheet_set_type">Set type</string>
+    <string name="sheet_target">Target</string>
+    <string name="sheet_load">Load</string>
+    <string name="sheet_block_notes">Notes</string>
+    <string name="load_rpe_hint">RPE %1$s</string>
+    <string name="load_working_hint">Worked out when the workout starts, from the heaviest working set you have logged for this exercise.</string>
+
+    <!-- Errors -->
+    <string name="error_routine_name_blank">Name cannot be empty</string>
+    <string name="error_routine_name_too_long">Name is too long</string>
+    <string name="error_routine_no_entries">Add at least one exercise</string>
+    <string name="error_routine_no_sets">Every exercise needs at least one set</string>
+    <string name="error_routine_out_of_range">That value is out of range</string>
+    <string name="error_routine_rest">Rest must be longer than zero</string>
+    <string name="error_routine_conflict">You already have a routine with that name</string>
+    <string name="error_routine_not_found">That routine no longer exists</string>
+    <string name="error_routine_unexpected">Something went wrong</string>
+    <string name="routines_delete">Delete</string>
+    <string name="routines_delete_cancel">Cancel</string>
+    <string name="routines_delete_title">Delete “%1$s”?</string>
+    <string name="routines_delete_body">This cannot be undone. Workouts you have already done keep their name and stay in your history.</string>
+</resources>

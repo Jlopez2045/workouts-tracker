@@ -1,0 +1,32 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+max_line_length = 120
+
+[*.{kt,kts}]
+# ktlint's own "ktlint_official" style re-indents a class body under an
+# `@Inject constructor(...)` signature by two extra levels, which is unreadable
+# and does not match Android Studio. `intellij_idea` is what the IDE formats to.
+ktlint_code_style = intellij_idea
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+# Compose composables are PascalCase functions — ktlint would otherwise flag them.
+ktlint_function_naming_ignore_when_annotated_with = Composable
+ktlint_standard_function-naming = disabled
+# Let the IDE and ktlint agree on import ordering.
+ij_kotlin_imports_layout = *,java.**,javax.**,kotlin.**,^
+
+[*.{xml,yml,yaml,json,toml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[gradlew.bat]
+end_of_line = crlf

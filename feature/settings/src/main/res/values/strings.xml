@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+
+    <!-- Backup -->
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_explainer">Your training data lives only on this device. Export it somewhere safe — a backup is the only way to survive a lost phone or a reinstall.</string>
+    <string name="settings_export">Export to a file</string>
+    <string name="settings_import">Restore from a file</string>
+    <string name="settings_working">Working…</string>
+    <string name="settings_exported">Exported %1$s</string>
+    <string name="settings_imported">Restored %1$s and %2$s from %3$s</string>
+    <string name="settings_failed">That did not work</string>
+    <plurals name="settings_exercises">
+        <item quantity="one">%1$d exercise</item>
+        <item quantity="other">%1$d exercises</item>
+    </plurals>
+    <plurals name="settings_routines">
+        <item quantity="one">%1$d routine</item>
+        <item quantity="other">%1$d routines</item>
+    </plurals>
+
+    <!-- Restore confirmation -->
+    <string name="settings_restore_title">Replace everything?</string>
+    <string name="settings_restore_warning">Restoring replaces every exercise and routine on this device with the contents of the file. This cannot be undone.</string>
+    <string name="settings_restore_confirm">Replace</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_back">Back</string>
+</resources>

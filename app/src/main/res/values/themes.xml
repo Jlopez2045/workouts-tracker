@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      A thin XML theme is still required: it styles the window *before* Compose
+      draws its first frame, which is what you see during cold start.
+      All in-app styling comes from AppTheme in :core:designsystem.
+    -->
+    <style name="Theme.AndroidBase" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>

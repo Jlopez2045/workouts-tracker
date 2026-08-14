@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="session_finish">Finish</string>
+    <string name="session_discard">Discard</string>
+    <string name="session_finish_title">Finish this workout?</string>
+    <string name="session_finish_body">It will be saved to your history. Discard throws it away instead.</string>
+    <string name="session_log">Log set</string>
+    <string name="session_log_rest">Log rest</string>
+    <string name="session_update">Update set</string>
+    <string name="session_skip">Skip</string>
+    <string name="session_swap">Swap</string>
+    <string name="session_swap_title">Swap exercise</string>
+    <string name="session_reps">Reps</string>
+    <string name="session_seconds">Hold</string>
+    <string name="session_weight">Weight</string>
+    <string name="session_rir">RIR</string>
+    <string name="session_rest">Rest</string>
+    <string name="session_rest_planned">planned %1$s</string>
+    <string name="session_set">Set</string>
+    <string name="set_type_warmup">Warm-up</string>
+    <string name="set_type_working">Working</string>
+    <string name="set_type_backoff">Back-off</string>
+    <string name="set_type_drop">Drop</string>
+    <string name="session_round">Round %1$d</string>
+    <string name="session_target">Target %1$s</string>
+    <string name="session_amrap">AMRAP</string>
+    <plurals name="session_progress">
+        <item quantity="one">%1$d of %2$d set</item>
+        <item quantity="other">%1$d of %2$d sets</item>
+    </plurals>
+    <string name="session_all_done">Every set logged</string>
+    <string name="session_completed">Completed</string>
+    <string name="session_save">Save</string>
+    <string name="session_cancel">Cancel</string>
+    <string name="session_clear">Clear</string>
+    <string name="session_unknown">Pick an exercise</string>
+    <string name="session_increase">Increase</string>
+    <string name="session_decrease">Decrease</string>
+
+    <!-- History -->
+    <string name="history_title">History</string>
+    <string name="history_empty_headline">No workouts yet</string>
+    <string name="history_empty_action">Start a routine to log your first</string>
+    <plurals name="history_summary">
+        <item quantity="one">%1$s · %2$d set · %3$d%% of plan</item>
+        <item quantity="other">%1$s · %2$d sets · %3$d%% of plan</item>
+    </plurals>
+    <string name="history_in_progress">In progress</string>
+    <string name="history_delete">Delete</string>
+    <string name="history_delete_title">Delete this workout?</string>
+    <string name="history_delete_body">It will be removed from your history permanently. This cannot be undone.</string>
+    <string name="history_month_summary">%1$s · %2$s kg</string>
+    <plurals name="history_workouts">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
+    <string name="history_volume">%1$s kg total</string>
+    <!-- Double progression. The weight is already in the field; these explain why. -->
+    <!-- Names the action, the delta and the evidence. The old wording stated a
+         fact about last time and a bare number, and never said the field had
+         been changed — so nobody who did not already know the feature existed
+         could connect "17 kg now" to the box above it. -->
+    <string name="session_progression_ready" tools:ignore="PluralsCandidate">Weight raised %1$s → %2$s kg. You hit %3$d reps on all %4$d sets last time.</string>
+    <string name="session_progression_count">%1$d/%2$d</string>
+    <!-- Quantity is the set count, which is what "sets" agrees with. -->
+    <plurals name="session_progression_partial">
+        <item quantity="one">%1$d of %2$d set hit %3$d last time — same weight</item>
+        <item quantity="other">%1$d of %2$d sets hit %3$d last time — same weight</item>
+    </plurals>
+    <string name="session_progression_under">Under %1$d on every set last time</string>
+    <string name="session_progression_topped" tools:ignore="PluralsCandidate">Topped %1$d last time</string>
+    <string name="session_progression_kept">Kept at %1$s kg</string>
+    <string name="session_keep_weight">Keep %1$s kg</string>
+    <plurals name="session_progression_pips">
+        <item quantity="one">%1$d of %2$d set reached the top of the range</item>
+        <item quantity="other">%1$d of %2$d sets reached the top of the range</item>
+    </plurals>
+</resources>
