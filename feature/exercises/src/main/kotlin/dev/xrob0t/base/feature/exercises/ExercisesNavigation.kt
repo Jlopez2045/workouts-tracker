@@ -5,10 +5,12 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import dev.xrob0t.base.feature.exercises.edit.ExerciseEditScreen
 import dev.xrob0t.base.feature.exercises.list.ExercisesScreen
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** The Exercises tab. */
 @Serializable
+@SerialName("exercises")
 data object ExercisesRoute
 
 /**
@@ -22,6 +24,7 @@ data object ExercisesRoute
  * adding an argument here breaks every `navigateTo…` call site at compile time.
  */
 @Serializable
+@SerialName("exercise-edit")
 data class ExerciseEditRoute(val exerciseId: Long? = null, val parentId: Long? = null)
 
 // `private`: the editor is reachable only through this feature's own graph.

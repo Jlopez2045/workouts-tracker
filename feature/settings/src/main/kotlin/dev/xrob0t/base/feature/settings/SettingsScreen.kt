@@ -5,10 +5,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -20,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -27,10 +30,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +51,7 @@ internal fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val diagnosticsEnabled by viewModel.isDiagnosticsEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // The Storage Access Framework rather than a permission: the user picks the
@@ -84,11 +90,13 @@ internal fun SettingsScreen(
 
     SettingsContent(
         uiState = uiState,
+        diagnosticsEnabled = diagnosticsEnabled,
         onExport = viewModel::onExport,
         onBack = onBack,
         onImport = { openFile.launch(arrayOf(BACKUP_MIME_TYPE, JSON_MIME_TYPE)) },
         onConfirmImport = viewModel::onImportConfirmed,
         onDismissImport = viewModel::onImportCancelled,
+        onDiagnosticsChanged = viewModel::onDiagnosticsChanged,
         modifier = modifier,
     )
 }
@@ -102,6 +110,8 @@ internal fun SettingsContent(
     onImport: () -> Unit,
     onConfirmImport: () -> Unit,
     onDismissImport: () -> Unit,
+    diagnosticsEnabled: Boolean,
+    onDiagnosticsChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -135,6 +145,7 @@ internal fun SettingsContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BackupSection(uiState, onExport, onImport)
+            DiagnosticsSection(diagnosticsEnabled, onDiagnosticsChanged)
         }
     }
 
@@ -172,6 +183,57 @@ private fun BackupSection(uiState: SettingsUiState, onExport: () -> Unit, onImpo
     }
 
     StatusLine(uiState.status)
+}
+
+/**
+ * The switch that makes the crash reporting honest.
+ *
+ * This app stores a training log that never leaves the device and has no
+ * account, so diagnostics are the only thing it sends anywhere. That deserves to
+ * be visible and reversible in the same screen as the backup controls, rather
+ * than disclosed in a store listing nobody reads.
+ */
+@Composable
+private fun DiagnosticsSection(enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
+    Eyebrow(stringResource(R.string.settings_diagnostics), Modifier.padding(top = 16.dp))
+
+    Text(
+        text = stringResource(R.string.settings_diagnostics_explainer),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // One target for the label and the switch together. A 48dp switch
+            // beside an un-tappable sentence is the classic settings mis-hit.
+            .toggleable(value = enabled, onValueChange = onEnabledChange, role = Role.Switch)
+            .padding(vertical = 8.dp)
+            .testTag("settings:diagnostics"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = stringResource(R.string.settings_diagnostics_toggle),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        // null: the Row above owns the click and the semantics, so the switch
+        // must not announce itself as a second, separate control.
+        Switch(checked = enabled, onCheckedChange = null)
+    }
+
+    // Sentry installs process-wide signal and ANR handlers during init and
+    // cannot be stopped afterwards. Saying so is better than a switch that
+    // appears to do nothing until the next launch.
+    if (!enabled) {
+        Text(
+            text = stringResource(R.string.settings_diagnostics_restart),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable
@@ -219,6 +281,8 @@ private fun SettingsContentPreview() {
             onImport = {},
             onConfirmImport = {},
             onDismissImport = {},
+            diagnosticsEnabled = true,
+            onDiagnosticsChanged = {},
         )
     }
 }

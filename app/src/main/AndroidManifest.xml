@@ -7,14 +7,33 @@
     -->
 
     <!--
-      Link previews, and nothing else. An exercise can carry links to form demos
-      and articles; reading the title and thumbnail a page offers means asking
-      that page for them. Requests go only to hosts the user has pasted in, only
-      when a link is shown for the first time, and the results are cached in
-      memory rather than stored. The app has no account and no telemetry, so
-      nothing here talks to us.
+      Two things, and nothing else.
+
+      Link previews: an exercise can carry links to form demos and articles, and
+      reading the title and thumbnail a page offers means asking that page for
+      them. Requests go only to hosts the user has pasted in, only when a link is
+      shown for the first time, and the results are cached in memory rather than
+      stored.
+
+      Crash and performance reporting: the app still has no account and uploads
+      no training data, but it does now send diagnostics — stack traces, timings
+      and a masked replay of the seconds before a crash. It is switchable from
+      Settings and off means off; see TelemetryConsent and TelemetryScrubber for
+      what is sent and what is stripped before sending.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      Not for the app's own use: Sentry queues events on disk when a send fails
+      and needs a connectivity callback to know when to retry. Without it the SDK
+      logs "Failed to register network callback" and a crash captured in a gym
+      basement waits for the next cold start instead of flushing on the walk out
+      — which is the whole point of the enlarged offline cache.
+
+      A normal permission: no prompt, no dialog, and it reveals nothing about the
+      network beyond whether one is present.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:name=".MainApplication"
@@ -26,6 +45,18 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.AndroidBase">
+
+        <!--
+          Sentry starts from MainApplication, not from its auto-init provider.
+          The options this app needs — the redaction callbacks, sampling that
+          depends on the build type, the consent check — are lambdas, and the
+          manifest can only carry literals. SentryPerformanceProvider is a
+          different provider and stays: it timestamps process start, which is
+          what keeps the cold-start measurement honest.
+        -->
+        <meta-data
+            android:name="io.sentry.auto-init"
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"

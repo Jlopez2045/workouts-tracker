@@ -1,5 +1,6 @@
 package dev.xrob0t.base.core.data.repository
 
+import dev.xrob0t.base.core.data.DataGuard
 import dev.xrob0t.base.core.data.di.IoDispatcher
 import dev.xrob0t.base.core.database.dao.NoteDao
 import dev.xrob0t.base.core.database.entity.NoteWithRelations
@@ -47,20 +48,21 @@ private fun <T> succeed(value: T): DataResult<T> = DataResult.Success(value)
 class DefaultNoteRepository @Inject constructor(
     private val dao: NoteDao,
     private val clock: Clock,
+    private val guard: DataGuard,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : NoteRepository {
     override fun observeNotes(): Flow<DataResult<List<Note>>> = dao.observeAll()
         .map { rows -> succeed(rows.map(NoteWithRelations::toDomain)) }
-        .catch { emit(DataResult.Failure(DataError.Unexpected(it))) }
+        .catch { emit(guard.failure("note.observeAll", it)) }
 
     override fun observeNote(id: NoteId): Flow<DataResult<Note>> = dao.observeById(id.value)
         .map { row -> row?.let { DataResult.Success(it.toDomain()) } ?: DataResult.Failure(DataError.NotFound) }
-        .catch { emit(DataResult.Failure(DataError.Unexpected(it))) }
+        .catch { emit(guard.failure("note.observe", it)) }
 
     override fun observeTags(): Flow<List<String>> = dao.observeTags()
 
     override suspend fun save(draft: NoteDraft): DataResult<NoteId> = withContext(io) {
-        runCatching {
+        guard.attempt("note.save") {
             val now = clock.millis()
             // An edit must not rewrite when the note was written; only when it
             // was last touched, which is what the list orders on.
@@ -79,16 +81,14 @@ class DefaultNoteRepository @Inject constructor(
                     DataResult.Success(NoteId(id))
                 }
             }
-        }.getOrElse { DataResult.Failure(DataError.Unexpected(it)) }
+        }
     }
 
     override suspend fun setPinned(id: NoteId, pinned: Boolean): DataResult<Unit> = withContext(io) {
-        runCatching { DataResult.Success(dao.setPinned(id.value, pinned, clock.millis())) }
-            .getOrElse { DataResult.Failure(DataError.Unexpected(it)) }
+        guard.attempt("note.setPinned") { DataResult.Success(dao.setPinned(id.value, pinned, clock.millis())) }
     }
 
     override suspend fun delete(id: NoteId): DataResult<Unit> = withContext(io) {
-        runCatching { DataResult.Success(dao.delete(id.value)) }
-            .getOrElse { DataResult.Failure(DataError.Unexpected(it)) }
+        guard.attempt("note.delete") { DataResult.Success(dao.delete(id.value)) }
     }
 }

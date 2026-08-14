@@ -1,6 +1,6 @@
 package dev.xrob0t.base.core.data.repository
 
-import android.database.sqlite.SQLiteConstraintException
+import dev.xrob0t.base.core.data.DataGuard
 import dev.xrob0t.base.core.data.di.IoDispatcher
 import dev.xrob0t.base.core.database.dao.ExerciseDao
 import dev.xrob0t.base.core.database.entity.toDomain
@@ -33,6 +33,7 @@ import javax.inject.Inject
 internal class DefaultExerciseRepository @Inject constructor(
     private val dao: ExerciseDao,
     private val clock: Clock,
+    private val guard: DataGuard,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ExerciseRepository {
     override fun observeCatalogue(includeArchived: Boolean): Flow<DataResult<List<ExerciseTree>>> = combine(
@@ -46,18 +47,18 @@ internal class DefaultExerciseRepository @Inject constructor(
                 ExerciseTree(root = root, variants = variantsByParent[root.id].orEmpty())
             }
         succeed(trees)
-    }.catch { emit(DataResult.Failure(it.toDataError())) }
+    }.catch { emit(guard.failure("exercise.observeCatalogue", it)) }
         .flowOn(ioDispatcher)
 
     override fun observeExercise(id: ExerciseId): Flow<DataResult<Exercise>> = dao
         .observeById(id.value)
         .map { row ->
             row?.let { succeed(it.toDomain()) } ?: DataResult.Failure(DataError.NotFound)
-        }.catch { emit(DataResult.Failure(it.toDataError())) }
+        }.catch { emit(guard.failure("exercise.observe", it)) }
         .flowOn(ioDispatcher)
 
     override suspend fun save(draft: ExerciseDraft): DataResult<ExerciseId> = withContext(ioDispatcher) {
-        runCatching {
+        guard.attempt("exercise.save") {
             // Resolve the parent so validate() can enforce one-level nesting.
             val parent = draft.parentId?.let { dao.findById(it.value)?.toDomain() }
 
@@ -80,17 +81,17 @@ internal class DefaultExerciseRepository @Inject constructor(
                     succeed(ExerciseId(id))
                 }
             }
-        }.getOrElse { DataResult.Failure(it.toDataError()) }
+        }
     }
 
     override suspend fun setArchived(id: ExerciseId, archived: Boolean): DataResult<Unit> = withContext(ioDispatcher) {
-        runCatching {
+        guard.attempt("exercise.setArchived") {
             if (dao.setArchived(id.value, archived, clock.millis()) == 0) {
                 DataResult.Failure(DataError.NotFound)
             } else {
                 succeed(Unit)
             }
-        }.getOrElse { DataResult.Failure(it.toDataError()) }
+        }
     }
 }
 
@@ -101,13 +102,3 @@ internal class DefaultExerciseRepository @Inject constructor(
  * infers the narrower subtype and then complains the branches disagree.
  */
 private fun <T> succeed(value: T): DataResult<T> = DataResult.Success(value)
-
-/**
- * The unique index on `(name, parent_id)` surfaces as a constraint violation.
- * Translating it here is what lets the edit screen say "you already have an
- * exercise with that name" instead of showing a stack trace.
- */
-private fun Throwable.toDataError(): DataError = when (this) {
-    is SQLiteConstraintException -> DataError.Conflict
-    else -> DataError.Unexpected(this)
-}

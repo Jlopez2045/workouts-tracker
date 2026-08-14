@@ -5,10 +5,12 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import dev.xrob0t.base.feature.routines.edit.RoutineEditScreen
 import dev.xrob0t.base.feature.routines.list.RoutinesScreen
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** The Routines tab. */
 @Serializable
+@SerialName("routines")
 data object RoutinesRoute
 
 /**
@@ -19,6 +21,7 @@ data object RoutinesRoute
  * felt every session.
  */
 @Serializable
+@SerialName("routine-edit")
 data class RoutineEditRoute(val routineId: Long? = null)
 
 private fun NavController.navigateToRoutineEdit(routineId: Long? = null) = navigate(route = RoutineEditRoute(routineId))

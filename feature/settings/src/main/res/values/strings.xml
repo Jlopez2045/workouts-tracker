@@ -20,6 +20,13 @@
         <item quantity="other">%1$d routines</item>
     </plurals>
 
+    <!-- Diagnostics. Plain about what leaves the device, because the rest of the
+         app promises that nothing does. -->
+    <string name="settings_diagnostics">Diagnostics</string>
+    <string name="settings_diagnostics_explainer">Send crash reports and performance data so bugs can be found and fixed. Your training data, notes and exercise names are never included, and there is no account to link them to.</string>
+    <string name="settings_diagnostics_toggle">Send crash reports</string>
+    <string name="settings_diagnostics_restart">Off from the next time you open the app.</string>
+
     <!-- Restore confirmation -->
     <string name="settings_restore_title">Replace everything?</string>
     <string name="settings_restore_warning">Restoring replaces every exercise and routine on this device with the contents of the file. This cannot be undone.</string>

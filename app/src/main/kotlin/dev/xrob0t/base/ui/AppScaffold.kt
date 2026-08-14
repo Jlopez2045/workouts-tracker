@@ -20,15 +20,20 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.xrob0t.base.navigation.AppNavHost
+import io.sentry.compose.withSentryObservableEffect
 
 /**
  * The app shell: bottom navigation bar plus the nav host it drives.
  *
  * The bar is hidden on non-top-level destinations (the exercise editor), so a
  * full-screen form is not competing with tabs for the thumb.
+ *
+ * The controller is wrapped for telemetry at its default argument rather than at
+ * the `NavHost`, so a caller passing its own controller — the instrumented tests
+ * do — gets an uninstrumented one and no transactions are opened for a test run.
  */
 @Composable
-fun AppScaffold(modifier: Modifier = Modifier, navController: NavHostController = rememberNavController()) {
+fun AppScaffold(modifier: Modifier = Modifier, navController: NavHostController = rememberObservedNavController()) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val showBar = TopLevelDestination.entries.any { currentDestination.isOn(it) }
@@ -60,6 +65,23 @@ fun AppScaffold(modifier: Modifier = Modifier, navController: NavHostController 
 
 private fun NavDestination?.isOn(destination: TopLevelDestination): Boolean =
     this?.hierarchy?.any { it.hasRoute(destination.routeClass) } == true
+
+/**
+ * A nav controller that reports where the user went.
+ *
+ * Two things, both of which are otherwise absent from an Android crash report.
+ * A **breadcrumb per destination**, so an issue reads "routines → session →
+ * crash" instead of naming a recomposition scope. And a **transaction per
+ * screen**, which is what makes screen load time and time-to-full-display
+ * measurable per destination rather than once for the single Activity — in a
+ * one-Activity Compose app the Activity-level numbers only ever describe the
+ * dashboard.
+ */
+@Composable
+private fun rememberObservedNavController(): NavHostController = rememberNavController().withSentryObservableEffect(
+    enableNavigationBreadcrumbs = true,
+    enableNavigationTracing = true,
+)
 
 /**
  * Tab switching that behaves the way users expect:

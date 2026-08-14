@@ -50,6 +50,8 @@ Add `-Pbase.strict=true` to make Kotlin warnings fail the build, as CI does.
  ├─ :core:designsystem  theme, typography, shared composables
  ├─ :core:data          repositories — the only place exceptions stop
  ├─ :core:database      Room entities, DAOs, migrations, committed schemas
+ ├─ :core:observability crash/performance reporting. The only module that names
+                        `io.sentry`; everything else depends on `Telemetry`
  └─ :core:model         pure Kotlin domain types. No Android dependency at all,
                         so its tests are instant and an `android.*` import here
                         is a compile error rather than a review comment.
@@ -113,6 +115,43 @@ Adding a feature module:
 3. `include(":feature:foo")` in `settings.gradle.kts`
 4. Add its `fooSection()` to `AppNavHost`
 
+## Observability
+
+Sentry, wired for a single-user app where losing a report matters more than
+quota. Full options and the reasoning for each are in `SentryInitializer`.
+
+- **Started by hand** in `MainApplication.onCreate`, before `super.onCreate()`,
+  so a Hilt graph failure is still reported. Manifest auto-init is off — it
+  cannot carry the redaction callbacks or build-dependent sampling.
+- **`Telemetry` is the app-wide interface.** `:core:observability` is the only
+  module allowed to import `io.sentry`. Features and repositories inject
+  `Telemetry`, which is what makes "was this reported?" a unit-testable question.
+- **`DataGuard` closes the reporting hole.** Repositories catch every `Throwable`
+  and return `DataError.Unexpected`, so none of them ever reach the crash
+  handler. `DataGuard` maps *and* reports at that edge, splitting expected
+  failures (a uniqueness violation) from bugs, and rethrowing cancellation.
+- **Auto-instrumentation** comes from the Gradle plugin: a span per Room query,
+  file I/O, Compose navigation, and `android.util.Log` at WARNING+ as structured
+  logs. Screen transactions come from `withSentryObservableEffect` in
+  `AppScaffold`.
+- **Privacy.** `sendDefaultPii` is off; `TelemetryScrubber` strips hostnames, IPs
+  and every URL query string before send; session replay records only on error
+  and masks all text and images. Reporting is switchable in Settings
+  (`TelemetryConsent`), and off means the SDK is never started.
+
+Environment separation is by build type — `debug` vs `production` — so a run on
+a developer's desk can never be mistaken for a real device.
+
+### Release uploads
+
+`SENTRY_AUTH_TOKEN` (an org auth token, env var only) enables ProGuard mapping
+and source-context upload. Without it those steps are skipped and the build still
+succeeds, so no contributor needs a Sentry account. The DSN is not a secret and
+lives in `gradle.properties`; override it with the `SENTRY_DSN` env var, or set
+it empty to build a variant that reports nothing.
+
+Org `memyselfi-0g`, project `kotlin`.
+
 ## Domain rules
 
 - An **exercise variant** is a row with a non-null `parentId`, nested exactly one
@@ -131,6 +170,8 @@ Adding a feature module:
       with a real release key (loaded from an untracked `keystore.properties`).
 - [ ] Replace the placeholder launcher icon in `app/src/main/res/`.
 - [ ] Decide on `dynamicColor` in `AppTheme` — on by default here.
+- [ ] Set `SENTRY_AUTH_TOKEN` in CI so release builds upload their ProGuard
+      mapping — without it, release stack traces arrive minified.
 - [ ] Add a baseline profile module (`androidx.baselineprofile`) — typically
       20-30% faster cold start for the cost of one Gradle module.
 - [ ] Add crash reporting and a real data source to `:core:data`.

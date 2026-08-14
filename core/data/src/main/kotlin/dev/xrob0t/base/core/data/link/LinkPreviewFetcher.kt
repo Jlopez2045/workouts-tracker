@@ -4,6 +4,8 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.xrob0t.base.core.data.di.IoDispatcher
 import dev.xrob0t.base.core.model.LinkPreview
+import dev.xrob0t.base.core.observability.Telemetry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -46,6 +48,7 @@ import javax.inject.Singleton
 class LinkPreviewFetcher @Inject constructor(
     @ApplicationContext private val context: Context,
     @IoDispatcher private val io: CoroutineDispatcher,
+    private val telemetry: Telemetry,
 ) {
     /**
      * Fetches a preview, or returns null if anything at all goes wrong.
@@ -54,10 +57,42 @@ class LinkPreviewFetcher @Inject constructor(
      *   replaces its thumbnail rather than orphaning the old one.
      */
     suspend fun fetch(url: String, id: Long): LinkPreview? = withContext(io) {
-        runCatching {
-            val html = read(url) ?: return@runCatching null
-            html.toPreview(html.oEmbedIfIncomplete(), url, id)
-        }.getOrNull()
+        telemetry.span(OP_FETCH, "Read a link's OpenGraph tags") {
+            try {
+                val html = read(url) ?: return@span null
+                html.toPreview(html.oEmbedIfIncomplete(), url, id)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (@Suppress("TooGenericExceptionCaught") cause: Throwable) {
+                // Never a reported failure. This is the one place that talks to
+                // the open web, where a timeout, a 404 and a page that is simply
+                // not HTML are all *normal* — the fetch is allowed to fail and
+                // the link still works. Reporting them would mean an issue
+                // tracker that measures other people's uptime.
+                //
+                // Two signals, not three: the breadcrumb explains a later crash,
+                // the counter gives the rate and the reason. A log line here
+                // would repeat the breadcrumb word for word.
+                //
+                // Class name only, never the message — that can quote the
+                // response body — and the host without the path, because the
+                // rest of the URL is the user's own browsing.
+                val reason = cause::class.simpleName ?: "Throwable"
+
+                telemetry.breadcrumb(
+                    category = OP_FETCH,
+                    message = "Link preview failed",
+                    data = mapOf(
+                        "cause" to reason,
+                        "host" to (runCatching { URI(url).host }.getOrNull() ?: "unknown"),
+                    ),
+                )
+                // Failing for everything is a bug here; failing for one host is
+                // that host's problem. The exception class separates the two.
+                telemetry.count(metric = "link.preview.failed", tags = mapOf("cause" to reason))
+                null
+            }
+        }
     }
 
     /**
@@ -307,6 +342,8 @@ internal fun String.oEmbedHref(): String? {
         Regex(pattern, RegexOption.IGNORE_CASE).find(this)?.groupValues?.get(1)
     }?.replace("&amp;", "&")?.takeIf { it.startsWith("http") }
 }
+
+private const val OP_FETCH = "link.preview"
 
 private const val CHUNK = 4_096
 

@@ -8,6 +8,7 @@ import dev.xrob0t.base.core.data.backup.BackupRepository
 import dev.xrob0t.base.core.data.backup.BackupSummary
 import dev.xrob0t.base.core.model.DataError
 import dev.xrob0t.base.core.model.DataResult
+import dev.xrob0t.base.core.observability.TelemetryConsent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,9 +51,21 @@ data class SettingsUiState(
 }
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val backup: BackupRepository) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    private val backup: BackupRepository,
+    private val consent: TelemetryConsent,
+) : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    /**
+     * Read straight from the store rather than copied into [SettingsUiState].
+     * The store is the thing `Application.onCreate` consults, so mirroring it
+     * into screen state would create a second answer that could disagree.
+     */
+    val isDiagnosticsEnabled: StateFlow<Boolean> = consent.isGranted
+
+    fun onDiagnosticsChanged(enabled: Boolean) = consent.set(enabled)
 
     /** Produces the JSON, then asks the screen to open the system file creator. */
     fun onExport() {

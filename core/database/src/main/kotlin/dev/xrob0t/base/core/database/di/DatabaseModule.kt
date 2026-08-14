@@ -26,6 +26,12 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
+    /**
+     * Not instrumented here by hand. Every query already carries a Sentry span —
+     * the Gradle plugin's DATABASE feature rewrites Room's generated DAOs at
+     * build time — and a missing migration throws out of `build()`, which
+     * reaches the crash handler exactly as the comment below intends.
+     */
     @Provides
     @Singleton
     fun providesWorkoutDatabase(@ApplicationContext context: Context): WorkoutDatabase = Room

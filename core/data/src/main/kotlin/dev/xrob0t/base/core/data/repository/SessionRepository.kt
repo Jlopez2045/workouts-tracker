@@ -1,6 +1,6 @@
 package dev.xrob0t.base.core.data.repository
 
-import android.database.sqlite.SQLiteConstraintException
+import dev.xrob0t.base.core.data.DataGuard
 import dev.xrob0t.base.core.data.di.IoDispatcher
 import dev.xrob0t.base.core.database.dao.RoutineDao
 import dev.xrob0t.base.core.database.dao.SessionDao
@@ -26,6 +26,7 @@ import dev.xrob0t.base.core.model.hasSamePrescriptionAs
 import dev.xrob0t.base.core.model.isAbsolute
 import dev.xrob0t.base.core.model.toSessionSteps
 import dev.xrob0t.base.core.model.withLoad
+import dev.xrob0t.base.core.observability.Telemetry
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -93,28 +94,30 @@ class DefaultSessionRepository @Inject constructor(
     private val sessions: SessionDao,
     private val routines: RoutineDao,
     private val clock: Clock,
+    private val guard: DataGuard,
+    private val telemetry: Telemetry,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : SessionRepository {
     override fun observeActive(): Flow<DataResult<WorkoutSession?>> = sessions.observeActive()
         .map { succeed(it?.toDomain()) }
-        .catch { emit(DataResult.Failure(it.toDataError())) }
+        .catch { emit(guard.failure("session.observeActive", it)) }
 
     override fun observeSession(id: SessionId): Flow<DataResult<WorkoutSession>> = sessions.observeById(id.value)
         .map { row -> row?.let { succeed(it.toDomain()) } ?: DataResult.Failure(DataError.NotFound) }
-        .catch { emit(DataResult.Failure(it.toDataError())) }
+        .catch { emit(guard.failure("session.observe", it)) }
 
     override fun observeHistory(): Flow<DataResult<List<WorkoutSession>>> = sessions.observeAll()
         .map { rows -> succeed(rows.map(SessionWithSteps::toDomain)) }
-        .catch { emit(DataResult.Failure(it.toDataError())) }
+        .catch { emit(guard.failure("session.observeHistory", it)) }
 
     override suspend fun start(routineId: RoutineId): DataResult<SessionId> = withContext(io) {
-        runCatching {
+        guard.attempt("session.start") {
             // One live session at a time: resuming is only unambiguous if there
             // is exactly one thing to resume.
-            sessions.findActive()?.let { return@runCatching DataResult.Failure(DataError.Conflict) }
+            sessions.findActive()?.let { return@attempt DataResult.Failure(DataError.Conflict) }
 
             val routine = routines.findById(routineId.value)?.toDomain()
-                ?: return@runCatching DataResult.Failure(DataError.NotFound)
+                ?: return@attempt DataResult.Failure(DataError.NotFound)
 
             val steps = routine.toSessionSteps().resolveWorkingPercentages()
             val id = sessions.insertSession(
@@ -125,8 +128,27 @@ class DefaultSessionRepository @Inject constructor(
                 ),
             ) { sessionId -> steps.map { it.toEntity(sessionId) } }
 
+            // A workout is the unit of work this app exists for, and every
+            // interesting failure happens during one. The step count is what
+            // separates "it broke on a long session" from "it broke at all";
+            // the routine name is not sent, because a routine name is the user's
+            // own words.
+            telemetry.breadcrumb(
+                category = CATEGORY_SESSION,
+                message = "Started a session",
+                data = mapOf("steps" to steps.size.toString()),
+            )
+            telemetry.setTag(TAG_SESSION_ACTIVE, "true")
+
+            // The counter answers "is the app being used", which no error rate
+            // can — a crash-free release nobody opens looks perfect. The
+            // distribution is what a slow session screen gets read against:
+            // p50 twenty steps and p99 two hundred are different products.
+            telemetry.count("session.started")
+            telemetry.distribution("session.steps", steps.size.toDouble())
+
             DataResult.Success(SessionId(id))
-        }.getOrElse { DataResult.Failure(it.toDataError()) }
+        }
     }
 
     override suspend fun logSet(stepId: SessionStepId, result: SetResult): DataResult<Unit> = updateStep(stepId) {
@@ -162,13 +184,21 @@ class DefaultSessionRepository @Inject constructor(
         updateStep(stepId) { it.copy(restActualSeconds = seconds) }
 
     override suspend fun finish(id: SessionId): DataResult<Unit> = withContext(io) {
-        runCatching { DataResult.Success(sessions.finish(id.value, clock.millis())) }
-            .getOrElse { DataResult.Failure(it.toDataError()) }
+        guard.attempt("session.finish") {
+            DataResult.Success(sessions.finish(id.value, clock.millis())).also {
+                telemetry.breadcrumb(CATEGORY_SESSION, "Finished a session")
+                telemetry.setTag(TAG_SESSION_ACTIVE, "false")
+            }
+        }
     }
 
     override suspend fun discard(id: SessionId): DataResult<Unit> = withContext(io) {
-        runCatching { DataResult.Success(sessions.delete(id.value)) }
-            .getOrElse { DataResult.Failure(it.toDataError()) }
+        guard.attempt("session.discard") {
+            DataResult.Success(sessions.delete(id.value)).also {
+                telemetry.breadcrumb(CATEGORY_SESSION, "Discarded a session")
+                telemetry.setTag(TAG_SESSION_ACTIVE, "false")
+            }
+        }
     }
 
     /**
@@ -249,21 +279,25 @@ class DefaultSessionRepository @Inject constructor(
         transform: (dev.xrob0t.base.core.database.entity.SessionStepEntity) ->
         dev.xrob0t.base.core.database.entity.SessionStepEntity,
     ): DataResult<Unit> = withContext(io) {
-        runCatching {
+        guard.attempt("session.updateStep") {
             val step = sessions.findStep(stepId.value)
-                ?: return@runCatching DataResult.Failure(DataError.NotFound)
+                ?: return@attempt DataResult.Failure(DataError.NotFound)
             sessions.updateStep(transform(step))
             DataResult.Success(Unit)
-        }.getOrElse { DataResult.Failure(it.toDataError()) }
+        }
     }
 }
 
 /** Percentages are whole numbers; grams are exact, so the division is too. */
 private const val PERCENT = 100
 
-private fun <T> succeed(value: T): DataResult<T> = DataResult.Success(value)
+private const val CATEGORY_SESSION = "session"
 
-private fun Throwable.toDataError(): DataError = when (this) {
-    is SQLiteConstraintException -> DataError.Conflict
-    else -> DataError.Unexpected(this)
-}
+/**
+ * Set on every event, so an issue list can be split by whether a workout was
+ * actually in progress — which is the difference between a bug anyone hits and
+ * one only reachable mid-set, standing at a machine.
+ */
+private const val TAG_SESSION_ACTIVE = "session.active"
+
+private fun <T> succeed(value: T): DataResult<T> = DataResult.Success(value)

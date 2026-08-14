@@ -1,6 +1,6 @@
 package dev.xrob0t.base.core.data.repository
 
-import android.database.sqlite.SQLiteConstraintException
+import dev.xrob0t.base.core.data.DataGuard
 import dev.xrob0t.base.core.data.di.IoDispatcher
 import dev.xrob0t.base.core.database.dao.RoutineDao
 import dev.xrob0t.base.core.database.entity.toDomain
@@ -28,52 +28,53 @@ import javax.inject.Inject
 internal class DefaultRoutineRepository @Inject constructor(
     private val dao: RoutineDao,
     private val clock: Clock,
+    private val guard: DataGuard,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : RoutineRepository {
     override fun observeRoutines(includeArchived: Boolean): Flow<DataResult<List<Routine>>> = dao
         .observeAll(includeArchived)
         .map { rows -> succeed(rows.map { it.toDomain() }) }
-        .catch { emit(DataResult.Failure(it.toDataError())) }
+        .catch { emit(guard.failure("routine.observeAll", it)) }
         .flowOn(ioDispatcher)
 
     override fun observeRoutine(id: RoutineId): Flow<DataResult<Routine>> = dao
         .observeById(id.value)
         .map { row -> row?.let { succeed(it.toDomain()) } ?: DataResult.Failure(DataError.NotFound) }
-        .catch { emit(DataResult.Failure(it.toDataError())) }
+        .catch { emit(guard.failure("routine.observe", it)) }
         .flowOn(ioDispatcher)
 
     override suspend fun save(draft: RoutineDraft): DataResult<RoutineId> = withContext(ioDispatcher) {
-        runCatching {
+        guard.attempt("routine.save") {
             when (val validated = draft.validate()) {
                 is DataResult.Failure -> validated
                 is DataResult.Success -> succeed(RoutineId(persist(validated.data)))
             }
-        }.getOrElse { DataResult.Failure(it.toDataError()) }
+        }
     }
 
     override suspend fun setArchived(id: RoutineId, archived: Boolean): DataResult<Unit> = withContext(ioDispatcher) {
-        runCatching {
+        guard.attempt("routine.setArchived") {
             if (dao.setArchived(id.value, archived, clock.millis()) == 0) {
                 DataResult.Failure(DataError.NotFound)
             } else {
                 succeed(Unit)
             }
-        }.getOrElse { DataResult.Failure(it.toDataError()) }
+        }
     }
 
     override suspend fun deleteArchived(id: RoutineId): DataResult<Unit> = withContext(ioDispatcher) {
-        runCatching {
+        guard.attempt("routine.deleteArchived") {
             // Zero rows means it was never archived, which is a refusal rather
             // than a failure — and the same answer as "no such routine", because
             // from the caller's side there is nothing here it may delete.
             if (dao.deleteArchived(id.value) == 0) DataResult.Failure(DataError.NotFound) else succeed(Unit)
-        }.getOrElse { DataResult.Failure(it.toDataError()) }
+        }
     }
 
     override suspend fun duplicate(id: RoutineId): DataResult<RoutineId> = withContext(ioDispatcher) {
-        runCatching {
+        guard.attempt("routine.duplicate") {
             val source = dao.findById(id.value)?.toDomain()
-                ?: return@runCatching DataResult.Failure(DataError.NotFound)
+                ?: return@attempt DataResult.Failure(DataError.NotFound)
 
             // Ids are cleared so the tree is inserted fresh rather than moved.
             val copy =
@@ -86,7 +87,7 @@ internal class DefaultRoutineRepository @Inject constructor(
                 is DataResult.Failure -> validated
                 is DataResult.Success -> succeed(RoutineId(persist(validated.data)))
             }
-        }.getOrElse { DataResult.Failure(it.toDataError()) }
+        }
     }
 
     private suspend fun persist(routine: Routine): Long {
@@ -118,8 +119,3 @@ private fun stripStepId(step: RoutineStepDraft): RoutineStepDraft = when (step) 
 }
 
 private fun <T> succeed(value: T): DataResult<T> = DataResult.Success(value)
-
-private fun Throwable.toDataError(): DataError = when (this) {
-    is SQLiteConstraintException -> DataError.Conflict
-    else -> DataError.Unexpected(this)
-}

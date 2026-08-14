@@ -35,6 +35,13 @@ sqlite = "2.7.0"
 # DI
 hilt = "2.60.1"
 
+# Observability
+# The SDK version and the Gradle plugin's bundled SDK version must agree, or the
+# bytecode the plugin weaves in can call APIs the runtime does not have. Plugin
+# 6.19.0 ships against SDK 8.53.0 — bump the pair together, never one alone.
+sentry = "8.53.0"
+sentryPlugin = "6.19.0"
+
 # Quality
 spotless = "8.9.0"
 detekt = "1.23.8"
@@ -81,6 +88,12 @@ hilt-compiler = { group = "com.google.dagger", name = "hilt-android-compiler", v
 hilt-android-testing = { group = "com.google.dagger", name = "hilt-android-testing", version.ref = "hilt" }
 androidx-hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version.ref = "androidxHiltNavigationCompose" }
 
+# --- Observability --------------------------------------------------------
+# `sentry-android` is the aggregate: core + NDK + session replay. Taking the
+# pieces separately saves nothing here and is how a replay-less build happens.
+sentry-android = { group = "io.sentry", name = "sentry-android", version.ref = "sentry" }
+sentry-compose-android = { group = "io.sentry", name = "sentry-compose-android", version.ref = "sentry" }
+
 # --- Test -----------------------------------------------------------------
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
@@ -109,6 +122,7 @@ hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 room = { id = "androidx.room", version.ref = "room" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+sentry-android-gradle = { id = "io.sentry.android.gradle", version.ref = "sentryPlugin" }
 
 # Convention plugins defined in build-logic/ — see build-logic/convention/build.gradle.kts
 base-android-application = { id = "base.android.application" }

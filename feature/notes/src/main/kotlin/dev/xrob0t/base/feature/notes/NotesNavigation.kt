@@ -5,10 +5,12 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import dev.xrob0t.base.feature.notes.edit.NoteEditScreen
 import dev.xrob0t.base.feature.notes.list.NotesScreen
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** The Notes tab. */
 @Serializable
+@SerialName("notes")
 data object NotesRoute
 
 /**
@@ -21,10 +23,12 @@ data object NotesRoute
  * The property name must match `NotesViewModel.EXERCISE_ARG`.
  */
 @Serializable
+@SerialName("notes-for-exercise")
 data class NotesForExerciseRoute(val exerciseId: Long)
 
 /** Null for a new note, an id for an existing one. */
 @Serializable
+@SerialName("note-edit")
 data class NoteEditRoute(val noteId: Long? = null)
 
 fun NavGraphBuilder.notesSection(navController: NavController) {

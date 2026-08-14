@@ -14,6 +14,7 @@ dependencies {
     // classpath anyway.
     api(projects.core.model)
     implementation(projects.core.database)
+    implementation(projects.core.observability)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
