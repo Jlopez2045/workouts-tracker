@@ -1,13 +1,19 @@
 package dev.xrob0t.base.core.data.backup
 
+import dev.xrob0t.base.core.database.dao.BackupTables
 import dev.xrob0t.base.core.database.entity.EffortKind
 import dev.xrob0t.base.core.database.entity.ExerciseEntity
 import dev.xrob0t.base.core.database.entity.ExerciseMuscleEntity
 import dev.xrob0t.base.core.database.entity.LoadKind
+import dev.xrob0t.base.core.database.entity.NoteEntity
+import dev.xrob0t.base.core.database.entity.NoteExerciseEntity
+import dev.xrob0t.base.core.database.entity.NoteTagEntity
 import dev.xrob0t.base.core.database.entity.RoutineBlockEntity
 import dev.xrob0t.base.core.database.entity.RoutineEntity
 import dev.xrob0t.base.core.database.entity.RoutineStepEntity
+import dev.xrob0t.base.core.database.entity.SessionStepEntity
 import dev.xrob0t.base.core.database.entity.StepKind
+import dev.xrob0t.base.core.database.entity.WorkoutSessionEntity
 import dev.xrob0t.base.core.model.Muscle
 import dev.xrob0t.base.core.model.MuscleRole
 import dev.xrob0t.base.core.model.WorkSetType
@@ -53,27 +59,81 @@ class BackupFormatException(message: String, cause: Throwable? = null) : Excepti
 
 // --- Rows → file ------------------------------------------------------------
 
-internal fun buildBackupFile(
-    exportedAtUtcMillis: Long,
-    exercises: List<ExerciseEntity>,
-    muscles: List<ExerciseMuscleEntity>,
-    routines: List<RoutineEntity>,
-    blocks: List<RoutineBlockEntity>,
-    steps: List<RoutineStepEntity>,
-): BackupFile {
-    val musclesByExercise = muscles.groupBy(ExerciseMuscleEntity::exerciseId)
-    val stepsByBlock = steps.groupBy(RoutineStepEntity::blockId)
-    val blocksByRoutine = blocks.groupBy(RoutineBlockEntity::routineId)
+internal fun buildBackupFile(exportedAtUtcMillis: Long, rows: BackupTables): BackupFile {
+    val musclesByExercise = rows.muscles.groupBy(ExerciseMuscleEntity::exerciseId)
+    val stepsByBlock = rows.steps.groupBy(RoutineStepEntity::blockId)
+    val blocksByRoutine = rows.blocks.groupBy(RoutineBlockEntity::routineId)
+    val stepsBySession = rows.sessionSteps.groupBy(SessionStepEntity::sessionId)
+    val tagsByNote = rows.noteTags.groupBy(NoteTagEntity::noteId)
+    val exercisesByNote = rows.noteExercises.groupBy(NoteExerciseEntity::noteId)
 
     return BackupFile(
         exportedAtUtcMillis = exportedAtUtcMillis,
-        exercises = exercises.map { it.toBackup(musclesByExercise[it.id].orEmpty()) },
-        routines = routines.map { routine ->
+        exercises = rows.exercises.map { it.toBackup(musclesByExercise[it.id].orEmpty()) },
+        routines = rows.routines.map { routine ->
             routine.toBackup(
                 blocksByRoutine[routine.id].orEmpty().sortedBy(RoutineBlockEntity::position).map { block ->
                     block.toBackup(stepsByBlock[block.id].orEmpty().sortedBy(RoutineStepEntity::position))
                 },
             )
+        },
+        sessions = rows.sessions.map { session ->
+            session.toBackup(stepsBySession[session.id].orEmpty().sortedBy(SessionStepEntity::position))
+        },
+        notes = rows.notes.map { note ->
+            note.toBackup(
+                tags = tagsByNote[note.id].orEmpty().map(NoteTagEntity::tag),
+                exerciseIds = exercisesByNote[note.id].orEmpty()
+                    .sortedBy(NoteExerciseEntity::position)
+                    .map(NoteExerciseEntity::exerciseId),
+            )
+        },
+    )
+}
+
+// --- File → rows ------------------------------------------------------------
+
+internal fun BackupFile.toRows(): BackupTables {
+    val exerciseIds = exercises.map(BackupExercise::id).toSet()
+    val routineIds = routines.map(BackupRoutine::id).toSet()
+
+    // Checked before anything is written: a row pointing at a missing exercise
+    // would fail mid-transaction anyway, but as a foreign-key error nobody can
+    // act on rather than a sentence naming what is broken.
+    routines.forEach { routine ->
+        routine.blocks.asSequence().flatMap { it.steps }.forEach { step ->
+            val exerciseId = step.exerciseId
+            if (exerciseId != null && exerciseId !in exerciseIds) {
+                throw BackupFormatException("Routine \"${routine.name}\" uses an exercise the file does not contain")
+            }
+        }
+    }
+
+    checkSessionExercises(exerciseIds)
+
+    return BackupTables(
+        exercises = exercises.map(BackupExercise::toEntity),
+        muscles = exercises.flatMap(BackupExercise::toMuscleEntities),
+        routines = routines.map(BackupRoutine::toEntity),
+        blocks = routines.flatMap { routine -> routine.blocks.map { it.toEntity(routine.id) } },
+        steps = routines.flatMap { routine ->
+            routine.blocks.flatMap { block -> block.flattened().map { it.toEntity(block.id) } }
+        },
+        // A session names the routine it came from, and that routine may since
+        // have been deleted — the column is `SET NULL` for exactly that. A file
+        // whose routine is missing restores the workout without the link rather
+        // than refusing: the training happened either way.
+        sessions = sessions.map { it.toEntity(keepRoutine = it.routineId in routineIds) },
+        sessionSteps = sessions.flatMap { session -> session.steps.map { it.toEntity(session.id) } },
+        notes = notes.map(BackupNote::toEntity),
+        noteTags = notes.flatMap { note -> note.tags.map { NoteTagEntity(note.id, it) } },
+        // Silently dropping a link to an exercise that is not in the file is the
+        // right call here and nowhere else: the note keeps its words, and the
+        // alternative is refusing to restore a year of writing over one deleted
+        // exercise.
+        noteExercises = notes.flatMap { note ->
+            note.exerciseIds.filter { it in exerciseIds }
+                .mapIndexed { position, id -> NoteExerciseEntity(note.id, id, position) }
         },
     )
 }
@@ -104,8 +164,6 @@ private fun RoutineEntity.toBackup(blocks: List<BackupBlock>) = BackupRoutine(
 private fun RoutineBlockEntity.toBackup(steps: List<RoutineStepEntity>) = BackupBlock(
     id = id,
     position = position,
-    rounds = rounds,
-    restBetweenRoundsSeconds = restBetweenRoundsSeconds,
     label = label,
     notes = notes,
     defaultRestSeconds = defaultRestSeconds,
@@ -131,43 +189,6 @@ private fun RoutineStepEntity.toBackup() = BackupStep(
     restSeconds = restSeconds,
 )
 
-// --- File → rows ------------------------------------------------------------
-
-/** Every table a restore writes, already ordered so foreign keys resolve. */
-internal data class BackupRows(
-    val exercises: List<ExerciseEntity>,
-    val muscles: List<ExerciseMuscleEntity>,
-    val routines: List<RoutineEntity>,
-    val blocks: List<RoutineBlockEntity>,
-    val steps: List<RoutineStepEntity>,
-)
-
-internal fun BackupFile.toRows(): BackupRows {
-    val exerciseIds = exercises.map(BackupExercise::id).toSet()
-
-    // Checked before anything is written: a step pointing at a missing exercise
-    // would fail mid-transaction anyway, but as a foreign-key error nobody can
-    // act on rather than a sentence naming the routine.
-    routines.forEach { routine ->
-        routine.blocks.asSequence().flatMap { it.steps }.forEach { step ->
-            val exerciseId = step.exerciseId
-            if (exerciseId != null && exerciseId !in exerciseIds) {
-                throw BackupFormatException("Routine \"${routine.name}\" uses an exercise the file does not contain")
-            }
-        }
-    }
-
-    return BackupRows(
-        exercises = exercises.map(BackupExercise::toEntity),
-        muscles = exercises.flatMap(BackupExercise::toMuscleEntities),
-        routines = routines.map(BackupRoutine::toEntity),
-        blocks = routines.flatMap { routine -> routine.blocks.map { it.toEntity(routine.id) } },
-        steps = routines.flatMap { routine ->
-            routine.blocks.flatMap { block -> block.steps.map { it.toEntity(block.id) } }
-        },
-    )
-}
-
 private fun BackupExercise.toEntity() = ExerciseEntity(
     id = id,
     parentId = parentId,
@@ -192,12 +213,47 @@ private fun BackupRoutine.toEntity() = RoutineEntity(
     updatedAtUtcMillis = updatedAtUtcMillis,
 )
 
+/**
+ * The block's sets, written out.
+ *
+ * Files written before rounds were retired carry a multiplier and a
+ * between-rounds rest. Expanding them on the way in is the same transformation
+ * `MIGRATION_9_10` applies to the database, and the same one a session always
+ * performed at the moment it started — so a restored routine performs exactly as
+ * the file describes.
+ *
+ * Copies are inserted with id 0 so the database assigns them: a duplicated step
+ * cannot keep the original's primary key.
+ */
+private fun BackupBlock.flattened(): List<BackupStep> {
+    if (rounds <= 1) return steps
+
+    val stride = steps.size + if (restBetweenRoundsSeconds > 0) 1 else 0
+
+    return (0 until rounds).flatMap { round ->
+        val offset = round * stride
+        val copied = steps.map { step ->
+            step.copy(id = if (round == 0) step.id else 0L, position = offset + step.position)
+        }
+        val isLast = round == rounds - 1
+
+        if (isLast || restBetweenRoundsSeconds <= 0) {
+            copied
+        } else {
+            copied + BackupStep(
+                id = 0L,
+                position = offset + steps.size,
+                kind = StepKind.REST.name,
+                restSeconds = restBetweenRoundsSeconds,
+            )
+        }
+    }
+}
+
 private fun BackupBlock.toEntity(routineId: Long) = RoutineBlockEntity(
     id = id,
     routineId = routineId,
     position = position,
-    rounds = rounds,
-    restBetweenRoundsSeconds = restBetweenRoundsSeconds,
     label = label,
     notes = notes,
     defaultRestSeconds = defaultRestSeconds,
@@ -226,6 +282,6 @@ private fun BackupStep.toEntity(blockId: Long) = RoutineStepEntity(
 private fun String.toMuscle(): Muscle = toEnum<Muscle>("muscle")
 
 /** Names an unknown value rather than letting `valueOf` throw something opaque. */
-private inline fun <reified T : Enum<T>> String.toEnum(what: String): T =
+internal inline fun <reified T : Enum<T>> String.toEnum(what: String): T =
     enumValues<T>().firstOrNull { it.name == this }
         ?: throw BackupFormatException("Unknown $what \"$this\"")

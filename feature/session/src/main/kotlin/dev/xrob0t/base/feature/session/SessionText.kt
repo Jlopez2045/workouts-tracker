@@ -5,9 +5,27 @@ import androidx.compose.ui.res.stringResource
 import dev.xrob0t.base.core.model.EffortTarget
 import dev.xrob0t.base.core.model.LoadTarget
 import dev.xrob0t.base.core.model.SessionStep
+import dev.xrob0t.base.core.model.SetPosition
 
-/** `150` → `"2:30"`. */
-internal fun Int.formatClock(): String = "%d:%02d".format(this / SECONDS_PER_MINUTE, this % SECONDS_PER_MINUTE)
+/**
+ * Seconds as a clock, growing an hours field only when there is one.
+ *
+ * Rests are minutes and read as `2:30`; a workout is not always. A session left
+ * unfinished overnight — which is what happens when someone racks the last set
+ * and walks out — rendered its length as `9893:46`, because minutes were never
+ * carried into hours.
+ */
+internal fun Int.formatClock(): String {
+    val hours = this / SECONDS_PER_HOUR
+    val minutes = this % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+    val seconds = this % SECONDS_PER_MINUTE
+
+    return if (hours == 0) {
+        "%d:%02d".format(minutes, seconds)
+    } else {
+        "%d:%02d:%02d".format(hours, minutes, seconds)
+    }
+}
 
 /** What the plan asked for, under the exercise name. */
 @Composable
@@ -42,8 +60,11 @@ internal fun SessionStep.Work.targetLabel(): String {
 }
 
 /** One line in the list below the card. */
-internal fun SessionStep.rowLabel(name: String): String = when (this) {
-    is SessionStep.Work -> if (round > 1) "$name  ×$round" else name
+internal fun SessionStep.rowLabel(name: String, position: SetPosition? = null): String = when (this) {
+    // The number disambiguates rows that are otherwise identical — three sets of
+    // the same exercise are three lines reading the same thing otherwise.
+    is SessionStep.Work -> if (position != null && position.total > 1) "$name  ${position.index + 1}" else name
+
     is SessionStep.Rest -> "rest ${planned.inWholeSeconds.toInt().formatClock()}"
 }
 
@@ -69,6 +90,7 @@ private fun unsettledLabel(isSkipped: Boolean): String = if (isSkipped) SKIPPED 
 private fun Double.trim(): String = if (this % 1.0 == 0.0) toLong().toString() else toString()
 
 private const val SECONDS_PER_MINUTE = 60
+private const val SECONDS_PER_HOUR = 3_600
 
 /** An em dash reads as "deliberately not done", where a blank reads as "not yet". */
 private const val SKIPPED = "—"

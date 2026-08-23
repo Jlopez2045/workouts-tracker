@@ -1,5 +1,6 @@
 package dev.xrob0t.base.feature.notes
 
+import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -26,27 +27,46 @@ data object NotesRoute
 @SerialName("notes-for-exercise")
 data class NotesForExerciseRoute(val exerciseId: Long)
 
-/** Null for a new note, an id for an existing one. */
+/**
+ * The editor: an existing note by [noteId], or a new one.
+ *
+ * A new note can arrive with something already in it — a file the user opened,
+ * shared, or picked, or text another app sent over. Those are carried as route
+ * arguments rather than handed over in a singleton, so an import survives
+ * rotation and process death the same way an id does.
+ *
+ * [importUri] is read once, on arrival; [importText] is the content itself,
+ * which is safe here because it reached this process through a Binder
+ * transaction already and so is bounded by the same limit the saved state is.
+ */
 @Serializable
 @SerialName("note-edit")
-data class NoteEditRoute(val noteId: Long? = null)
+data class NoteEditRoute(
+    val noteId: Long? = null,
+    val importUri: String? = null,
+    val importText: String? = null,
+    /** A shared link's page title, when the sender offered one. */
+    val importTitle: String? = null,
+)
 
 fun NavGraphBuilder.notesSection(navController: NavController) {
-    composable<NotesRoute> {
-        NotesScreen(
-            onOpenNote = { navController.navigate(NoteEditRoute(it.value)) },
-            onNewNote = { navController.navigate(NoteEditRoute()) },
-        )
-    }
+    // The tab and the filtered view are the same screen reached two ways, so
+    // they are wired once: a difference between them here would be a bug, not a
+    // feature.
+    composable<NotesRoute> { NotesList(navController) }
 
-    composable<NotesForExerciseRoute> {
-        NotesScreen(
-            onOpenNote = { navController.navigate(NoteEditRoute(it.value)) },
-            onNewNote = { navController.navigate(NoteEditRoute()) },
-        )
-    }
+    composable<NotesForExerciseRoute> { NotesList(navController) }
 
     composable<NoteEditRoute> {
         NoteEditScreen(onDone = { navController.popBackStack() })
     }
+}
+
+@Composable
+private fun NotesList(navController: NavController) {
+    NotesScreen(
+        onOpenNote = { navController.navigate(NoteEditRoute(it.value)) },
+        onNewNote = { navController.navigate(NoteEditRoute()) },
+        onOpenFile = { navController.navigate(NoteEditRoute(importUri = it)) },
+    )
 }

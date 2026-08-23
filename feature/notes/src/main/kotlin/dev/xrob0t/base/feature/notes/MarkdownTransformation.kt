@@ -39,7 +39,20 @@ internal fun rememberMarkdownTransformation(): VisualTransformation {
 }
 
 private class MarkdownTransformation(private val accent: Color, private val muted: Color) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText = TransformedText(
+    override fun filter(text: AnnotatedString): TransformedText {
+        // Past a point, painting costs more than it is worth. This runs on every
+        // keystroke over the *whole* note — a scan of every line, then a style
+        // span for every mark found — and both halves are linear in the length
+        // of the note, as is the layout of the styled result. On a pasted
+        // reference document that is the difference between typing and waiting.
+        // The words are still all there and the read view still renders every
+        // one of them; what is dropped is the dimming of the marks.
+        if (text.length > HIGHLIGHT_LIMIT) return TransformedText(text, OffsetMapping.Identity)
+
+        return highlighted(text)
+    }
+
+    private fun highlighted(text: AnnotatedString): TransformedText = TransformedText(
         text = buildAnnotatedString {
             append(text.text)
             text.text.highlights().forEach { highlight ->
@@ -64,6 +77,15 @@ private class MarkdownTransformation(private val accent: Color, private val mute
         Highlight.Kind.LINK -> SpanStyle(color = accent)
     }
 }
+
+/**
+ * The longest note that is still painted as it is typed.
+ *
+ * Roughly a long article — beyond it a note is a document being stored rather
+ * than a paragraph being composed, and the reading view is the right way to look
+ * at one. Editors do the same thing with large files for the same reason.
+ */
+private const val HIGHLIGHT_LIMIT = 20_000
 
 /** Present but out of the way: readable if you look for it, invisible if you do not. */
 private const val MARKER_ALPHA = 0.45f

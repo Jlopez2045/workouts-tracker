@@ -34,7 +34,13 @@ interface BackupRepository {
 }
 
 /** What a file contains, for the confirmation prompt and the result message. */
-data class BackupSummary(val exercises: Int, val routines: Int, val exportedAtUtcMillis: Long)
+data class BackupSummary(
+    val exercises: Int,
+    val routines: Int,
+    val sessions: Int,
+    val notes: Int,
+    val exportedAtUtcMillis: Long,
+)
 
 class DefaultBackupRepository @Inject constructor(
     private val dao: BackupDao,
@@ -44,21 +50,15 @@ class DefaultBackupRepository @Inject constructor(
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : BackupRepository {
     /**
-     * Traced as well as guarded: this reads five whole tables and serialises
-     * them, so it is the one export that grows with the length of the training
-     * history and the first thing that will feel slow after two years of use.
+     * Traced as well as guarded: this reads every table in the database and
+     * serialises it, so it is the one export that grows with the length of the
+     * training history and the first thing that will feel slow after two years
+     * of use.
      */
     override suspend fun export(): DataResult<String> = withContext(io) {
         guard.attempt(OP_EXPORT) {
             telemetry.span(OP_EXPORT, "Serialise the whole database") {
-                val file = buildBackupFile(
-                    exportedAtUtcMillis = clock.millis(),
-                    exercises = dao.allExercises(),
-                    muscles = dao.allExerciseMuscles(),
-                    routines = dao.allRoutines(),
-                    blocks = dao.allBlocks(),
-                    steps = dao.allSteps(),
-                )
+                val file = buildBackupFile(clock.millis(), dao.readAll())
                 val encoded = BackupCodec.encode(file)
 
                 // The export is held entirely in memory as a string before the
@@ -84,11 +84,13 @@ class DefaultBackupRepository @Inject constructor(
                 val file = BackupCodec.decode(text)
                 val rows = file.toRows()
 
-                dao.replaceAll(rows.exercises, rows.muscles, rows.routines, rows.blocks, rows.steps)
+                dao.replaceAll(rows)
 
                 val summary = BackupSummary(
                     exercises = file.exercises.size,
                     routines = file.routines.size,
+                    sessions = file.sessions.size,
+                    notes = file.notes.size,
                     exportedAtUtcMillis = file.exportedAtUtcMillis,
                 )
                 telemetry.breadcrumb(
@@ -99,6 +101,8 @@ class DefaultBackupRepository @Inject constructor(
                     data = mapOf(
                         "exercises" to summary.exercises.toString(),
                         "routines" to summary.routines.toString(),
+                        "sessions" to summary.sessions.toString(),
+                        "notes" to summary.notes.toString(),
                     ),
                 )
                 DataResult.Success(summary)

@@ -11,6 +11,20 @@ import dev.xrob0t.base.core.model.LoadTarget
 import dev.xrob0t.base.core.model.WorkSetType
 
 /**
+ * Why a workout would not start.
+ *
+ * Separate from [messageRes] because the same `Conflict` means two different
+ * things here: writing a routine, it is a duplicate name; starting one, it is
+ * the session already running. The generic wording answered neither question.
+ */
+@StringRes
+internal fun DataError.startMessageRes(): Int = when (this) {
+    DataError.Conflict -> R.string.error_start_in_progress
+    DataError.NotFound -> R.string.error_routine_not_found
+    else -> R.string.error_start_failed
+}
+
+/**
  * Typed values → words, in one place.
  *
  * ViewModels in this feature carry `DataError` and the domain types; only these
@@ -39,8 +53,6 @@ private fun DataError.Validation.validationMessageRes(): Int = when (field) {
     DataError.Validation.Field.SETS -> R.string.error_routine_no_sets
 
     DataError.Validation.Field.REST -> R.string.error_routine_rest
-
-    DataError.Validation.Field.ROUNDS -> R.string.error_routine_rounds
 
     DataError.Validation.Field.EXERCISE -> R.string.error_routine_exercise
 

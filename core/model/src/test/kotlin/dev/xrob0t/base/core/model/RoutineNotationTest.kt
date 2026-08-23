@@ -62,23 +62,27 @@ class RoutineNotationTest {
         )
     }
 
+    /** Each pass is printed, because each pass can now differ from the last. */
     @Test
-    fun `a superset is lettered and carries its round rest`() {
+    fun `a superset is lettered and prints every pass`() {
         val routine = routine(
             block(
                 work(exercise = bench, effort = EffortTarget.Range(8, 12)),
                 work(exercise = fly, effort = EffortTarget.Range(8, 12), load = LoadTarget.Rir(2.0)),
-                rounds = 2,
-                roundRest = 180,
+                rest(180),
+                work(exercise = bench, effort = EffortTarget.Range(8, 12)),
+                work(exercise = fly, effort = EffortTarget.Range(8, 12), load = LoadTarget.Rir(0.0)),
             ),
         )
 
         assertEquals(
             """
-            A. Barbell Bench Press + Cable Fly — superset, ×2 rounds
+            A. Barbell Bench Press + Cable Fly — superset
                A1 Barbell Bench Press — 1 × 8–12
                A2 Cable Fly — 1 × 8–12 @ 2 RIR
-               Rest between rounds 3:00
+               rest 3:00
+               A1 Barbell Bench Press — 1 × 8–12
+               A2 Cable Fly — 1 × 8–12 @ 0 RIR
             """.trimIndent(),
             routine.toNotation(names).substringAfter("\n\n"),
         )
@@ -142,15 +146,15 @@ class RoutineNotationTest {
                 work(effort = EffortTarget.Timed(30), load = LoadTarget.Unspecified),
                 rest(30),
                 work(effort = EffortTarget.Timed(30), load = LoadTarget.Unspecified),
-                rounds = 4,
-                roundRest = 0,
+                rest(30),
+                work(effort = EffortTarget.Timed(30), load = LoadTarget.Unspecified),
             ),
         )
 
         assertEquals(
             """
-            A. Barbell Bench Press — ×4 rounds
-               2 × 30s, rest 0:30
+            A. Barbell Bench Press
+               3 × 30s, rest 0:30
             """.trimIndent(),
             routine.toNotation(names).substringAfter("\n\n"),
         )
@@ -197,17 +201,14 @@ class RoutineNotationTest {
 
     private var blockPosition = 0
 
-    private fun block(vararg steps: RoutineStep, rounds: Int = 1, roundRest: Int = 0, notes: String = "") =
-        RoutineBlock.fromStorage(
-            id = RoutineBlockId(1),
-            position = blockPosition++,
-            rounds = rounds,
-            restBetweenRounds = roundRest.seconds,
-            label = "",
-            notes = notes,
-            defaultRest = Duration.ZERO,
-            steps = steps.mapIndexed { index, step -> step.at(index) },
-        )
+    private fun block(vararg steps: RoutineStep, notes: String = "") = RoutineBlock.fromStorage(
+        id = RoutineBlockId(1),
+        position = blockPosition++,
+        label = "",
+        notes = notes,
+        defaultRest = Duration.ZERO,
+        steps = steps.mapIndexed { index, step -> step.at(index) },
+    )
 
     private fun work(
         exercise: ExerciseId = bench,

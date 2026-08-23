@@ -15,6 +15,7 @@ import dev.xrob0t.base.core.database.MIGRATION_5_6
 import dev.xrob0t.base.core.database.MIGRATION_6_7
 import dev.xrob0t.base.core.database.MIGRATION_7_8
 import dev.xrob0t.base.core.database.MIGRATION_8_9
+import dev.xrob0t.base.core.database.MIGRATION_9_10
 import dev.xrob0t.base.core.database.WorkoutDatabase
 import dev.xrob0t.base.core.database.dao.BackupDao
 import dev.xrob0t.base.core.database.dao.ExerciseDao
@@ -45,6 +46,7 @@ object DatabaseModule {
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
+            MIGRATION_9_10,
         )
         // No fallbackToDestructiveMigration. This database holds training
         // history that exists nowhere else; a missing migration must crash

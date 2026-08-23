@@ -110,7 +110,7 @@ internal fun MuscleCard(muscles: List<MuscleVolume>, modifier: Modifier = Modifi
 private fun MuscleRow(volume: MuscleVolume, ceiling: Double) {
     val name = stringResource(volume.muscle.labelRes())
     val sets = volume.setsPerWeek.asSets()
-    val spoken = "$name: $sets ${volume.standing.spoken()}"
+    val spoken = "$name: ${volume.standing.spoken(sets)}"
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -225,15 +225,28 @@ private fun Trend(trend: Double?, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * The bar's meaning as a sentence, counted off the number actually shown.
+ *
+ * Keyed on the rendered figure rather than the raw one: a muscle at 0.97 sets
+ * displays as "1", and a screen reader saying "0.97" — or "1 sets" — describes
+ * something the screen does not show.
+ */
 @Composable
-private fun MuscleVolume.Standing.spoken(): String = stringResource(
+private fun MuscleVolume.Standing.spoken(sets: String): String = pluralStringResource(
     when (this) {
-        MuscleVolume.Standing.UNDER -> R.string.dashboard_standing_under
-        MuscleVolume.Standing.WITHIN -> R.string.dashboard_standing_within
-        MuscleVolume.Standing.OVER -> R.string.dashboard_standing_over
-        MuscleVolume.Standing.UNTARGETED -> R.string.dashboard_standing_untargeted
+        MuscleVolume.Standing.UNDER -> R.plurals.dashboard_standing_under
+        MuscleVolume.Standing.WITHIN -> R.plurals.dashboard_standing_within
+        MuscleVolume.Standing.OVER -> R.plurals.dashboard_standing_over
+        MuscleVolume.Standing.UNTARGETED -> R.plurals.dashboard_standing_untargeted
     },
+    if (sets == ONE.asSets()) 1 else SEVERAL,
+    sets,
 )
+
+/** Anything that is not exactly one takes the plural, halves included. */
+private const val SEVERAL = 2
+private const val ONE = 1.0
 
 /** Enough room past the top of the range that a bar inside it is not flush right. */
 private const val HEADROOM = 1.2

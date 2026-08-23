@@ -45,11 +45,25 @@
     <!-- CLDR English has no "zero" plural category, so an <item quantity="zero">
          is never selected. The good-news case has to be its own string. -->
     <string name="dashboard_muscles_all_met">Everything you train is inside its target range.</string>
-    <!-- Spoken to a screen reader, which cannot see the colour of a bar. -->
-    <string name="dashboard_standing_under">sets a week, under target</string>
-    <string name="dashboard_standing_within">sets a week, on target</string>
-    <string name="dashboard_standing_over">sets a week, above target</string>
-    <string name="dashboard_standing_untargeted">sets a week, no target</string>
+    <!-- Spoken to a screen reader, which cannot see the colour of a bar. The
+         count is part of the phrase so that "1 set" does not come out as
+         "1 sets"; half-sets take the plural, which is what English does. -->
+    <plurals name="dashboard_standing_under">
+        <item quantity="one">%1$s set a week, under target</item>
+        <item quantity="other">%1$s sets a week, under target</item>
+    </plurals>
+    <plurals name="dashboard_standing_within">
+        <item quantity="one">%1$s set a week, on target</item>
+        <item quantity="other">%1$s sets a week, on target</item>
+    </plurals>
+    <plurals name="dashboard_standing_over">
+        <item quantity="one">%1$s set a week, above target</item>
+        <item quantity="other">%1$s sets a week, above target</item>
+    </plurals>
+    <plurals name="dashboard_standing_untargeted">
+        <item quantity="one">%1$s set a week, no target</item>
+        <item quantity="other">%1$s sets a week, no target</item>
+    </plurals>
     <string name="dashboard_show_all">Show every muscle</string>
     <string name="dashboard_show_worked">Show only what was trained</string>
 

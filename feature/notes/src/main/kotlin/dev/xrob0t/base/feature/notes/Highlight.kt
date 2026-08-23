@@ -58,9 +58,9 @@ private fun String.blockHighlights(offset: Int): List<Highlight> {
 
     val body = offset + marker until offset + length
     val kind = when (blockKindOf(this)) {
-        MarkdownLine.Kind.HEADING -> Highlight.Kind.HEADING
-        MarkdownLine.Kind.SUBHEADING -> Highlight.Kind.SUBHEADING
-        MarkdownLine.Kind.QUOTE -> Highlight.Kind.QUOTE
+        BlockKind.HEADING -> Highlight.Kind.HEADING
+        BlockKind.SUBHEADING -> Highlight.Kind.SUBHEADING
+        BlockKind.QUOTE -> Highlight.Kind.QUOTE
         else -> null
     }
 

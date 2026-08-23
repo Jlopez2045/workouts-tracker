@@ -74,7 +74,7 @@ object RoutineConverters {
         NoteTagEntity::class,
         NoteExerciseEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @TypeConverters(ExerciseConverters::class, RoutineConverters::class)

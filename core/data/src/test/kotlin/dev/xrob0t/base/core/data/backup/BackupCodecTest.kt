@@ -1,13 +1,19 @@
 package dev.xrob0t.base.core.data.backup
 
+import dev.xrob0t.base.core.database.dao.BackupTables
 import dev.xrob0t.base.core.database.entity.EffortKind
 import dev.xrob0t.base.core.database.entity.ExerciseEntity
 import dev.xrob0t.base.core.database.entity.ExerciseMuscleEntity
 import dev.xrob0t.base.core.database.entity.LoadKind
+import dev.xrob0t.base.core.database.entity.NoteEntity
+import dev.xrob0t.base.core.database.entity.NoteExerciseEntity
+import dev.xrob0t.base.core.database.entity.NoteTagEntity
 import dev.xrob0t.base.core.database.entity.RoutineBlockEntity
 import dev.xrob0t.base.core.database.entity.RoutineEntity
 import dev.xrob0t.base.core.database.entity.RoutineStepEntity
+import dev.xrob0t.base.core.database.entity.SessionStepEntity
 import dev.xrob0t.base.core.database.entity.StepKind
+import dev.xrob0t.base.core.database.entity.WorkoutSessionEntity
 import dev.xrob0t.base.core.model.Muscle
 import dev.xrob0t.base.core.model.MuscleRole
 import dev.xrob0t.base.core.model.WorkSetType
@@ -31,7 +37,7 @@ class BackupCodecTest {
         ExerciseMuscleEntity(2, Muscle.UPPER_CHEST, MuscleRole.PRIMARY),
     )
     private val routines = listOf(RoutineEntity(7, "Push A", "session notes", false, 300L, 400L))
-    private val blocks = listOf(RoutineBlockEntity(9, 7, 0, 2, 180, "Giant set", "elbows tucked", 120))
+    private val blocks = listOf(RoutineBlockEntity(9, 7, 0, "Giant set", "elbows tucked", 120))
     private val steps = listOf(
         RoutineStepEntity(
             id = 11,
@@ -49,7 +55,66 @@ class BackupCodecTest {
         RoutineStepEntity(id = 12, blockId = 9, position = 1, kind = StepKind.REST, restSeconds = 90),
     )
 
-    private fun file() = buildBackupFile(1_700_000_000_000L, exercises, muscles, routines, blocks, steps)
+    private val sessions = listOf(
+        WorkoutSessionEntity(21, 7, "Push A", 500L, 600L, "felt strong"),
+        // The routine it came from has since been deleted; the name survives.
+        WorkoutSessionEntity(22, null, "Push A (old)", 700L, null, ""),
+    )
+    private val sessionSteps = listOf(
+        SessionStepEntity(
+            id = 31,
+            sessionId = 21,
+            position = 0,
+            blockIndex = 0,
+            round = 1,
+            kind = StepKind.WORK,
+            exerciseId = 1,
+            prescribedExerciseId = 2,
+            workType = WorkSetType.WORKING,
+            effortKind = EffortKind.RANGE,
+            effortRepsMin = 8,
+            effortRepsMax = 12,
+            loadKind = LoadKind.RIR,
+            loadRir = 2.0,
+            restSeconds = 120,
+            resultReps = 10,
+            resultGrams = 60_000L,
+            resultRir = 1.0,
+            completedAtUtcMillis = 550L,
+            restActualSeconds = 131,
+        ),
+        SessionStepEntity(
+            id = 32,
+            sessionId = 21,
+            position = 1,
+            blockIndex = 0,
+            round = 1,
+            kind = StepKind.REST,
+            restSeconds = 90,
+            isSkipped = true,
+        ),
+    )
+    private val notes = listOf(
+        NoteEntity(41, "Rear delts", "elbows lead", true, 800L, 900L),
+        NoteEntity(42, "", "no title, just words", false, 810L, 910L),
+    )
+    private val noteTags = listOf(NoteTagEntity(41, "technique"), NoteTagEntity(41, "shoulders"))
+    private val noteExercises = listOf(NoteExerciseEntity(41, 2, 0), NoteExerciseEntity(41, 1, 1))
+
+    private fun tables() = BackupTables(
+        exercises = exercises,
+        muscles = muscles,
+        routines = routines,
+        blocks = blocks,
+        steps = steps,
+        sessions = sessions,
+        sessionSteps = sessionSteps,
+        notes = notes,
+        noteTags = noteTags,
+        noteExercises = noteExercises,
+    )
+
+    private fun file() = buildBackupFile(1_700_000_000_000L, tables())
 
     @Test
     fun `every row survives the round trip through JSON`() {
@@ -60,6 +125,87 @@ class BackupCodecTest {
         assertEquals(routines, restored.routines)
         assertEquals(blocks, restored.blocks)
         assertEquals(steps, restored.steps)
+        assertEquals(sessions, restored.sessions)
+        assertEquals(sessionSteps, restored.sessionSteps)
+        assertEquals(notes, restored.notes)
+        assertEquals(noteTags.sortedBy { it.tag }, restored.noteTags.sortedBy { it.tag })
+        assertEquals(noteExercises, restored.noteExercises)
+    }
+
+    /** The point of the whole thing: a year of training is what cannot be retyped. */
+    @Test
+    fun `a workout keeps what was prescribed and what was actually done`() {
+        val restored = BackupCodec.decode(BackupCodec.encode(file())).toRows()
+        val set = restored.sessionSteps.first { it.id == 31L }
+
+        assertEquals(10, set.resultReps)
+        assertEquals(60_000L, set.resultGrams)
+        assertEquals(1.0, set.resultRir!!, 0.0)
+        assertEquals(550L, set.completedAtUtcMillis)
+        assertEquals(131, set.restActualSeconds)
+        // The prescription is kept beside the result: it is what makes a set
+        // readable years later, when the routine has moved on.
+        assertEquals(2L, set.prescribedExerciseId)
+        assertEquals(8, set.effortRepsMin)
+    }
+
+    @Test
+    fun `a note keeps its tags and the exercises it names, in order`() {
+        val restored = BackupCodec.decode(BackupCodec.encode(file())).toRows()
+
+        assertEquals(setOf("technique", "shoulders"), restored.noteTags.map { it.tag }.toSet())
+        assertEquals(listOf(2L, 1L), restored.noteExercises.sortedBy { it.position }.map { it.exerciseId })
+    }
+
+    @Test
+    fun `a session whose routine is gone restores without the link`() {
+        val restored = BackupCodec.decode(BackupCodec.encode(file())).toRows()
+
+        assertEquals(null, restored.sessions.first { it.id == 22L }.routineId)
+        assertEquals("Push A (old)", restored.sessions.first { it.id == 22L }.routineName)
+    }
+
+    @Test
+    fun `a workout referencing a missing exercise is refused before anything is written`() {
+        val file = file().let { it.copy(exercises = it.exercises.filterNot { exercise -> exercise.id == 1L }) }
+
+        val failure = assertThrows(BackupFormatException::class.java) { file.toRows() }
+
+        assertTrue(failure.message.orEmpty().contains("Push A"))
+    }
+
+    /**
+     * The set was performed on an exercise that still exists; the one the
+     * routine originally asked for has since been deleted. That is a state the
+     * database allows — `prescribed_exercise_id` carries no foreign key — so the
+     * file it produces has to restore.
+     */
+    @Test
+    fun `a set whose prescribed exercise is gone still restores`() {
+        val file = file().let {
+            it.copy(
+                sessions = it.sessions.map { session ->
+                    session.copy(steps = session.steps.map { step -> step.copy(prescribedExerciseId = 999L) })
+                },
+            )
+        }
+
+        val restored = file.toRows()
+
+        assertEquals(999L, restored.sessionSteps.first().prescribedExerciseId)
+    }
+
+    /** A deleted exercise must not cost the user the note they wrote about it. */
+    @Test
+    fun `a note pointing at a missing exercise keeps its words`() {
+        val file = file().let {
+            it.copy(notes = it.notes.map { note -> note.copy(exerciseIds = note.exerciseIds + 999L) })
+        }
+
+        val restored = file.toRows()
+
+        assertEquals(notes, restored.notes)
+        assertTrue(restored.noteExercises.none { it.exerciseId == 999L })
     }
 
     @Test
@@ -116,6 +262,36 @@ class BackupCodecTest {
 
         val error = assertThrows(BackupFormatException::class.java) { broken.toRows() }
         assertTrue(error.message!!.contains("Push A"))
+    }
+
+    /**
+     * Files written before sets were spelled out carry a round multiplier and a
+     * between-rounds rest. Restoring one has to produce the workout the file
+     * describes — which is the same expansion a session always performed when it
+     * started, now done once on the way in.
+     */
+    @Test
+    fun `a block with rounds is written out into its sets on restore`() {
+        val rounds = file().let { existing ->
+            val routine = existing.routines.single()
+            val block = routine.blocks.single()
+            existing.copy(
+                routines = listOf(
+                    routine.copy(
+                        blocks = listOf(block.copy(rounds = 3, restBetweenRoundsSeconds = 90)),
+                    ),
+                ),
+            )
+        }
+        val perRound = rounds.routines.single().blocks.single().steps.size
+
+        val steps = rounds.toRows().steps
+
+        // Three passes of the block, with a rest in each of the two gaps.
+        assertEquals(3 * perRound + 2, steps.size)
+        assertEquals(steps.indices.toList(), steps.map { it.position }.sorted())
+        // Only the first pass keeps the ids it was stored with.
+        assertEquals(perRound, steps.count { it.id != 0L })
     }
 
     private companion object {

@@ -12,8 +12,7 @@ class RoutineDraftTest {
 
     private val validDraft = RoutineDraft(name = "Push A", blocks = listOf(RoutineBlockDraft.of(bench)))
 
-    private fun block(vararg steps: RoutineStepDraft, rounds: Int = 1, roundRest: Int = 120) =
-        RoutineBlockDraft(rounds = rounds, restBetweenRounds = roundRest.seconds, steps = steps.toList())
+    private fun block(vararg steps: RoutineStepDraft) = RoutineBlockDraft(steps = steps.toList())
 
     private fun work(exercise: ExerciseId = bench, effort: EffortTarget = EffortTarget.Exactly(8)) =
         WorkStepDraft(exerciseId = exercise, effort = effort)
@@ -46,10 +45,6 @@ class RoutineDraftTest {
         validDraft.copy(blocks = listOf(block(work(effort = EffortTarget.Range(12, 8))))),
         DataError.Validation.Field.REPS,
     )
-
-    @Test
-    fun `rounds outside 1 to 99 are rejected`() =
-        assertFailure(validDraft.copy(blocks = listOf(block(work(), rounds = 0))), DataError.Validation.Field.ROUNDS)
 
     @Test
     fun `a zero-length rest step is rejected`() = assertFailure(
@@ -136,12 +131,26 @@ class RoutineDraftTest {
         assertEquals(120.seconds, (draft.validate() as DataResult.Success).data.estimatedDuration)
     }
 
+    /** Every step counts once, because every step happens once. */
     @Test
-    fun `rounds multiply the block and rest applies between them`() {
-        val draft = validDraft.copy(blocks = listOf(block(work(), work(fly), rounds = 3, roundRest = 90)))
+    fun `the estimate is the sum of the steps written out`() {
+        val draft = validDraft.copy(
+            blocks = listOf(
+                block(
+                    work(),
+                    work(fly),
+                    RestStepDraft(duration = 90.seconds),
+                    work(),
+                    work(fly),
+                    RestStepDraft(duration = 90.seconds),
+                    work(),
+                    work(fly),
+                ),
+            ),
+        )
 
-        // 3 rounds x 2 x 30 s, plus 2 gaps x 90 s
-        assertEquals((3 * 60 + 2 * 90).seconds, (draft.validate() as DataResult.Success).data.estimatedDuration)
+        // 6 x 30 s of work, plus 2 rests of 90 s
+        assertEquals((6 * 30 + 2 * 90).seconds, (draft.validate() as DataResult.Success).data.estimatedDuration)
     }
 
     @Test
@@ -165,7 +174,7 @@ class RoutineDraftTest {
             validDraft.copy(name = ""),
             validDraft.copy(blocks = emptyList()),
             validDraft.copy(blocks = listOf(block(work(effort = EffortTarget.Range(12, 8))))),
-            validDraft.copy(blocks = listOf(block(work(), rounds = 0))),
+            validDraft.copy(blocks = listOf(block(RestStepDraft(duration = 60.seconds)))),
         ).forEach { draft ->
             val accepted = draft.validate() is DataResult.Success
             assertEquals("localError disagreed for $draft", accepted, draft.localError() == null)

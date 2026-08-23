@@ -38,6 +38,7 @@ import dev.xrob0t.base.core.designsystem.theme.NumberStyle
 import dev.xrob0t.base.core.designsystem.theme.NumberStyleSmall
 import dev.xrob0t.base.core.model.EffortTarget
 import dev.xrob0t.base.core.model.SessionStep
+import dev.xrob0t.base.core.model.SetPosition
 import dev.xrob0t.base.core.model.SetResult
 import dev.xrob0t.base.core.model.WorkSetType
 import dev.xrob0t.base.core.model.WorkoutSession
@@ -98,7 +99,7 @@ internal fun WorkCard(uiState: SessionUiState, step: SessionStep.Work, actions: 
 private fun WorkHeader(uiState: SessionUiState, step: SessionStep.Work, actions: SessionActions) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Eyebrow(step.eyebrow())
+            Eyebrow(step.eyebrow(uiState.setPosition(step)))
             Text(
                 text = uiState.nameOf(step.exerciseId).ifBlank { stringResource(R.string.session_unknown) },
                 style = MaterialTheme.typography.titleLarge,
@@ -375,10 +376,21 @@ private fun Ghost(text: String?, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * "Set 2 of 3", or the kind of set when it is not a working one.
+ *
+ * Counts sets of this exercise rather than rounds of a block. Sets are written
+ * out individually now, so "round 2" no longer names anything — and where you
+ * are in *this exercise* was the more useful sentence anyway, since it is what
+ * tells you how much is left of the thing you are actually doing.
+ */
 @Composable
-private fun SessionStep.Work.eyebrow(): String = when {
-    round > 1 -> stringResource(R.string.session_round, round)
+private fun SessionStep.Work.eyebrow(position: SetPosition?): String = when {
     type != WorkSetType.WORKING -> type.name.lowercase()
+
+    position != null && position.total > 1 ->
+        stringResource(R.string.session_set_of, position.index + 1, position.total)
+
     else -> stringResource(R.string.session_set)
 }
 

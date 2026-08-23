@@ -1,9 +1,10 @@
 package dev.xrob0t.base.feature.routines.edit
 
 import dev.xrob0t.base.core.model.ExerciseId
+import dev.xrob0t.base.core.model.RestStepDraft
 import dev.xrob0t.base.core.model.RoutineBlockDraft
 import dev.xrob0t.base.core.model.RoutineDraft
-import kotlin.time.Duration
+import dev.xrob0t.base.core.model.WorkStepDraft
 
 /**
  * Edits to the blocks of a routine, as pure functions on the draft. The edits
@@ -29,11 +30,40 @@ internal fun RoutineDraft.moveBlock(index: Int, delta: Int): RoutineDraft {
     return copy(blocks = blocks.toMutableList().apply { add(target, removeAt(index)) })
 }
 
-internal fun RoutineDraft.setRounds(index: Int, rounds: Int): RoutineDraft =
-    mapBlock(index) { it.copy(rounds = rounds) }
-
-internal fun RoutineDraft.setRestBetweenRounds(index: Int, rest: Duration): RoutineDraft =
-    mapBlock(index) { it.copy(restBetweenRounds = rest) }
+/**
+ * Appends another copy of every step in the block.
+ *
+ * What `rounds` used to do, as an action rather than a stored multiplier: one
+ * tap still turns a written-out superset into two passes of it, but the copy is
+ * ordinary steps afterwards, so any set in it can be changed on its own.
+ *
+ * A rest is inserted first when the block does not already end in one, because
+ * two work steps meeting back to back means something specific — a drop set —
+ * and duplicating should not silently claim it.
+ */
+internal fun RoutineDraft.duplicateSteps(index: Int): RoutineDraft = mapBlock(index) { block ->
+    if (block.steps.isEmpty()) {
+        block
+    } else {
+        val separator =
+            if (block.steps.last() is RestStepDraft) {
+                emptyList()
+            } else {
+                listOf(
+                    RestStepDraft(duration = block.defaultRest),
+                )
+            }
+        // The stored id is dropped: a copy is a new row, and keeping the id
+        // would save it *over* the step it was copied from.
+        val copies = block.steps.map { step ->
+            when (step) {
+                is WorkStepDraft -> step.copy(id = WorkStepDraft().id)
+                is RestStepDraft -> step.copy(id = RestStepDraft().id)
+            }
+        }
+        block.copy(steps = block.steps + separator + copies)
+    }
+}
 
 internal fun RoutineDraft.setLabel(index: Int, label: String): RoutineDraft = mapBlock(index) { it.copy(label = label) }
 
@@ -43,9 +73,9 @@ internal fun RoutineDraft.setBlockNotes(index: Int, notes: String): RoutineDraft
 /**
  * Merges a block into the one above it.
  *
- * This is how a superset, tri-set or circuit is built: two blocks become one,
- * their steps concatenated, and `rounds` then decides how many times the whole
- * thing is performed. No grouping column, no flag — just fewer, bigger blocks.
+ * This is how a superset, tri-set or circuit is built: two blocks become one and
+ * their steps are concatenated, then interleaved and duplicated to taste. No
+ * grouping column, no flag — just fewer, bigger blocks.
  */
 internal fun RoutineDraft.mergeUp(index: Int): RoutineDraft {
     if (index <= 0 || index !in blocks.indices) return this

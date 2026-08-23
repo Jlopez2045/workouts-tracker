@@ -1,5 +1,8 @@
 package dev.xrob0t.base.feature.notes.list
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -58,6 +62,7 @@ import dev.xrob0t.base.feature.notes.R
 internal fun NotesScreen(
     onOpenNote: (NoteId) -> Unit,
     onNewNote: () -> Unit,
+    onOpenFile: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NotesViewModel = hiltViewModel(),
 ) {
@@ -65,12 +70,7 @@ internal fun NotesScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.notes_title), style = MaterialTheme.typography.headlineMedium) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
+        topBar = { NotesTopBar(onOpenFile) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onNewNote,
@@ -116,6 +116,45 @@ internal fun NotesScreen(
         }
     }
 }
+
+/**
+ * The title, and the one way into this screen that does not start with typing.
+ *
+ * Opening a file goes through the Storage Access Framework, like the backup
+ * import does: the user points at one file, the app never asks for access to
+ * storage it does not need, and the grant that comes back is enough to read that
+ * file once.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NotesTopBar(onOpenFile: (String) -> Unit) {
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) onOpenFile(uri.toString())
+    }
+
+    TopAppBar(
+        title = { Text(stringResource(R.string.notes_title), style = MaterialTheme.typography.headlineMedium) },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        actions = {
+            TextButton(
+                onClick = { openFile.launch(NOTE_FILE_MIME_TYPES) },
+                modifier = Modifier.testTag("notes:open-file"),
+            ) {
+                Text(stringResource(R.string.notes_open_file))
+            }
+        },
+    )
+}
+
+/**
+ * What the picker offers.
+ *
+ * Every text type is the honest half; `application/octet-stream` is the
+ * necessary other. Android's MIME table has no entry for `.md`, so most
+ * providers type a Markdown file as a stream of bytes — filtering to text alone
+ * would hide exactly the files this button exists to open.
+ */
+private val NOTE_FILE_MIME_TYPES = arrayOf("text/*", "application/octet-stream")
 
 @Composable
 private fun NoteList(uiState: NotesUiState, onOpen: (NoteId) -> Unit, onTogglePin: (Note) -> Unit) {

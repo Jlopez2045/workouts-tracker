@@ -41,10 +41,10 @@ private fun DataError.Validation.messageRes(): Int = when (field) {
     DataError.Validation.Field.REPS,
     DataError.Validation.Field.LOAD,
     DataError.Validation.Field.REST,
-    DataError.Validation.Field.ROUNDS,
     DataError.Validation.Field.EXERCISE,
     DataError.Validation.Field.URL,
     DataError.Validation.Field.TITLE,
+    DataError.Validation.Field.BODY,
     DataError.Validation.Field.TAGS,
     -> R.string.error_unexpected
 }

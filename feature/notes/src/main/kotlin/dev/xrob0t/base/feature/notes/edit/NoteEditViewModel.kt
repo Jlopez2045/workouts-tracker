@@ -1,11 +1,13 @@
 package dev.xrob0t.base.feature.notes.edit
 
 import androidx.compose.runtime.Immutable
+import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.xrob0t.base.core.data.document.TextDocumentReader
 import dev.xrob0t.base.core.data.link.LinkPreviewCache
 import dev.xrob0t.base.core.data.repository.ExerciseRepository
 import dev.xrob0t.base.core.data.repository.NoteRepository
@@ -21,6 +23,9 @@ import dev.xrob0t.base.core.model.asTag
 import dev.xrob0t.base.core.model.isWebUrl
 import dev.xrob0t.base.core.model.webLinks
 import dev.xrob0t.base.feature.notes.NoteEditRoute
+import dev.xrob0t.base.feature.notes.NoteReadingPreferences
+import dev.xrob0t.base.feature.notes.asNoteTitle
+import dev.xrob0t.base.feature.notes.noteTitleOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +50,10 @@ data class NoteEditUiState(
     val isPickingExercise: Boolean = false,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
+    /** Why the file this editor was opened for could not be read. Its own field
+     *  rather than [error] because it is the only failure this screen has
+     *  anywhere to put: there is no note yet, so there is nothing else to show. */
+    val importFailure: DataError? = null,
     val error: DataError? = null,
 ) {
     val canSave: Boolean get() = !isSaving && !isLoading && draft.localError() == null
@@ -69,6 +78,16 @@ data class NoteEditUiState(
 class NoteEditViewModel @Inject constructor(
     private val notes: NoteRepository,
     private val previews: LinkPreviewCache,
+    private val documents: TextDocumentReader,
+    /**
+     * Text size and reading position, which the reading view drives directly.
+     *
+     * Exposed rather than wrapped in a method per preference: there is nothing
+     * for this ViewModel to decide about either — no validation, no domain rule,
+     * no state to keep in step — and three pass-through functions would only
+     * make it look as though there were.
+     */
+    val reading: NoteReadingPreferences,
     private val clock: Clock,
     exercises: ExerciseRepository,
     savedStateHandle: SavedStateHandle,
@@ -76,7 +95,10 @@ class NoteEditViewModel @Inject constructor(
     private val route: NoteEditRoute = savedStateHandle.toRoute()
 
     private val _uiState = MutableStateFlow(
-        NoteEditUiState(isNew = route.noteId == null, isLoading = route.noteId != null),
+        NoteEditUiState(
+            isNew = route.noteId == null,
+            isLoading = route.noteId != null || route.importUri != null,
+        ),
     )
     val uiState: StateFlow<NoteEditUiState> = _uiState.asStateFlow()
 
@@ -85,6 +107,10 @@ class NoteEditViewModel @Inject constructor(
 
     init {
         route.noteId?.let(::loadExisting)
+        route.importUri?.let(::loadImported)
+        route.importText?.let { text ->
+            seed(NoteDraft(title = route.importTitle.orEmpty().asNoteTitle(), body = text))
+        }
 
         viewModelScope.launch {
             when (val result = exercises.observeCatalogue(includeArchived = false).first()) {
@@ -105,17 +131,41 @@ class NoteEditViewModel @Inject constructor(
     private fun loadExisting(id: Long) {
         viewModelScope.launch {
             when (val result = notes.observeNote(NoteId(id)).first()) {
-                is DataResult.Success -> {
-                    // The loaded note is where this note's history starts: undo
-                    // must never walk back past what was already saved.
-                    val draft = NoteDraft.from(result.data)
-                    history = EditHistory(draft)
-                    _uiState.update { it.copy(draft = draft, isLoading = false, canUndo = false, canRedo = false) }
-                }
-
+                is DataResult.Success -> seed(NoteDraft.from(result.data))
                 is DataResult.Failure -> _uiState.update { it.copy(isLoading = false, error = result.error) }
             }
         }
+    }
+
+    /**
+     * A file another app opened, shared, or the user picked.
+     *
+     * It lands as an *unsaved* draft rather than a row: an import is a proposal,
+     * and the user gets the same editor, the same Save button and the same
+     * chance to retitle or throw it away as anything else they write. Nothing is
+     * written to the database until they say so.
+     */
+    private fun loadImported(uri: String) {
+        viewModelScope.launch {
+            when (val result = documents.read(uri.toUri())) {
+                is DataResult.Success ->
+                    seed(NoteDraft(title = noteTitleOf(result.data.name), body = result.data.text))
+
+                is DataResult.Failure ->
+                    _uiState.update { it.copy(isLoading = false, importFailure = result.error) }
+            }
+        }
+    }
+
+    /**
+     * Publishes the draft this note starts from.
+     *
+     * Whatever was loaded is where the history begins: undo must never walk back
+     * past what was already saved, nor empty a page the user did not fill in.
+     */
+    private fun seed(draft: NoteDraft) {
+        history = EditHistory(draft)
+        _uiState.update { it.copy(draft = draft, isLoading = false, canUndo = false, canRedo = false) }
     }
 
     fun onTitleChange(value: String) = update { it.copy(title = value) }

@@ -9,8 +9,16 @@
     <string name="settings_import">Restore from a file</string>
     <string name="settings_working">Working…</string>
     <string name="settings_exported">Exported %1$s</string>
-    <string name="settings_imported">Restored %1$s and %2$s from %3$s</string>
+    <string name="settings_imported">Restored %1$s, %2$s, %3$s and %4$s from %5$s</string>
     <string name="settings_failed">That did not work</string>
+    <plurals name="settings_sessions">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
+    <plurals name="settings_notes">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
     <plurals name="settings_exercises">
         <item quantity="one">%1$d exercise</item>
         <item quantity="other">%1$d exercises</item>
@@ -29,7 +37,7 @@
 
     <!-- Restore confirmation -->
     <string name="settings_restore_title">Replace everything?</string>
-    <string name="settings_restore_warning">Restoring replaces every exercise and routine on this device with the contents of the file. This cannot be undone.</string>
+    <string name="settings_restore_warning">Restoring replaces everything on this device — every workout, exercise, routine and note — with the contents of the file. This cannot be undone.</string>
     <string name="settings_restore_confirm">Replace</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_back">Back</string>

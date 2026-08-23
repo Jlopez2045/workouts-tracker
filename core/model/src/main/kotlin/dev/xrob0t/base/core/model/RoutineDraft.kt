@@ -64,8 +64,6 @@ data class RoutineDraft(
 
 data class RoutineBlockDraft(
     val id: RoutineBlockId = RoutineBlockId.NONE,
-    val rounds: Int = 1,
-    val restBetweenRounds: Duration = DEFAULT_REST,
     val label: String = "",
     val notes: String = "",
     val defaultRest: Duration = DEFAULT_REST,
@@ -86,20 +84,12 @@ data class RoutineBlockDraft(
         steps.none { it is WorkStepDraft } ->
             DataError.Validation(DataError.Validation.Field.SETS, DataError.Validation.Reason.EMPTY)
 
-        rounds !in 1..RoutineBlock.MAX_ROUNDS ->
-            DataError.Validation(DataError.Validation.Field.ROUNDS, DataError.Validation.Reason.OUT_OF_RANGE)
-
-        restBetweenRounds.isNegative() ->
-            DataError.Validation(DataError.Validation.Field.REST, DataError.Validation.Reason.OUT_OF_RANGE)
-
         else -> steps.firstNotNullOfOrNull(RoutineStepDraft::localError)
     }
 
     internal fun toDomain(position: Int): RoutineBlock = RoutineBlock.fromStorage(
         id = id,
         position = position,
-        rounds = rounds,
-        restBetweenRounds = restBetweenRounds,
         label = label.trim(),
         notes = notes.trim(),
         defaultRest = defaultRest,
@@ -115,8 +105,6 @@ data class RoutineBlockDraft(
 
         fun from(block: RoutineBlock): RoutineBlockDraft = RoutineBlockDraft(
             id = block.id,
-            rounds = block.rounds,
-            restBetweenRounds = block.restBetweenRounds,
             label = block.label,
             notes = block.notes,
             defaultRest = block.defaultRest,

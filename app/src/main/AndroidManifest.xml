@@ -58,14 +58,93 @@
             android:name="io.sentry.auto-init"
             android:value="false" />
 
+        <!--
+          `singleTop`, not `standard`: opening a second file while the app is
+          already up must reuse this instance and arrive at onNewIntent, not
+          stack a second copy of the whole app on top of the first. It is the
+          weakest launch mode that gives that, and it leaves the launcher's own
+          task behaviour alone.
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.AndroidBase">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!--
+              Opening a text file: tapping a .md or .txt in Files, a download, or
+              an attachment offers this app alongside the editors.
+
+              Both schemes, because both are still in use: `content` is what the
+              Storage Access Framework and every modern provider hands over, and
+              `file` is what a handful of older file managers still send — one
+              this app may turn out to have no permission to read, which is why
+              the reader treats that as a message rather than a bug.
+
+              BROWSABLE is listed as well as DEFAULT because a filter has to
+              carry every category the incoming Intent names: some senders,
+              download managers among them, add it to a `content` URI, and
+              without it here those Intents would not match.
+            -->
+            <intent-filter android:label="@string/note_import_label">
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/x-markdown" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!--
+              The same files under the type Android actually gives them.
+
+              There is no `.md` entry in the platform's MIME table, so most
+              providers type a Markdown file as a stream of bytes. Matching that
+              type alone would put this app in front of every unknown binary, so
+              the extension has to match too — which is also why this filter is
+              separate from the one above rather than another `data` line in it:
+              within one filter every scheme, type and path combines with every
+              other, and `.md` would stop being a requirement.
+            -->
+            <intent-filter android:label="@string/note_import_label">
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+
+                <data android:pathPattern=".*\\.md" />
+                <data android:pathPattern=".*\\.markdown" />
+                <data android:pathPattern=".*\\.txt" />
+            </intent-filter>
+
+            <!--
+              The share sheet. Three things arrive this way and all three become
+              a note: a file (`EXTRA_STREAM`), a link, and a selection of text
+              (`EXTRA_TEXT`) — see `Intent.toNoteImport`, which is the one place
+              that tells them apart.
+            -->
+            <intent-filter android:label="@string/note_import_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/x-markdown" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
     </application>

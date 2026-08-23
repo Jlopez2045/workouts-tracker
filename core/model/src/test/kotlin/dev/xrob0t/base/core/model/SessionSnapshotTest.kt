@@ -22,22 +22,46 @@ class SessionSnapshotTest {
 
     /** The decision that makes the cursor a plain index. */
     @Test
-    fun `rounds are unrolled with the round rest between them`() {
-        val steps = routine(block(work(), rounds = 3, roundRest = 90)).toSessionSteps()
+    fun `every step is copied in order, rests included`() {
+        val steps = routine(block(work(), rest(90), work(), rest(90), work())).toSessionSteps()
 
-        // work, rest, work, rest, work — the trailing round has no rest after it.
         assertEquals(5, steps.size)
-        assertEquals(listOf(1, 1, 2, 2, 3), steps.map(SessionStep::round))
+        assertEquals(listOf(0, 1, 2, 3, 4), steps.map(SessionStep::position))
         assertEquals(3, steps.filterIsInstance<SessionStep.Work>().size)
         assertEquals(2, steps.filterIsInstance<SessionStep.Rest>().size)
     }
 
+    /**
+     * A rest as the final step happens once, at the end. Under the old round
+     * multiplier this was impossible: a trailing rest repeated after every round,
+     * so "rest longer after the last set" could not be written down at all.
+     */
     @Test
-    fun `a round rest of zero adds no step`() {
-        val steps = routine(block(work(), rounds = 2, roundRest = 0)).toSessionSteps()
+    fun `a rest at the end of a block happens once`() {
+        val steps = routine(block(work(), rest(60), work(), rest(180))).toSessionSteps()
 
-        assertEquals(2, steps.size)
-        assertTrue(steps.all { it is SessionStep.Work })
+        assertEquals(4, steps.size)
+        assertTrue(steps.last() is SessionStep.Rest)
+        assertEquals(
+            listOf(60, 180),
+            steps.filterIsInstance<SessionStep.Rest>().map {
+                it.planned.inWholeSeconds.toInt()
+            },
+        )
+    }
+
+    /** Every set is its own step, so each can be prescribed differently. */
+    @Test
+    fun `sets in one block can carry different prescriptions`() {
+        val steps = routine(
+            block(
+                work(load = LoadTarget.Rir(2.0)),
+                rest(60),
+                work(load = LoadTarget.Rir(0.0)),
+            ),
+        ).toSessionSteps().filterIsInstance<SessionStep.Work>()
+
+        assertEquals(listOf(LoadTarget.Rir(2.0), LoadTarget.Rir(0.0)), steps.map { it.load })
     }
 
     @Test
@@ -157,7 +181,9 @@ class SessionSnapshotTest {
     fun `each exercise in a block is numbered separately`() {
         val other = ExerciseId(2)
         val session = session(
-            routine(block(work(), work(exercise = other), rounds = 2, roundRest = 60)).toSessionSteps(),
+            routine(
+                block(work(), work(exercise = other), rest(60), work(), work(exercise = other)),
+            ).toSessionSteps(),
         )
 
         assertEquals(1, session.lookupFor(session.workSteps.last { it.exerciseId == other }).ordinal)
@@ -176,11 +202,9 @@ class SessionSnapshotTest {
         blocks = blocks.toList(),
     )
 
-    private fun block(vararg steps: RoutineStep, rounds: Int = 1, roundRest: Int = 0) = RoutineBlock.fromStorage(
+    private fun block(vararg steps: RoutineStep) = RoutineBlock.fromStorage(
         id = RoutineBlockId(1),
         position = position++,
-        rounds = rounds,
-        restBetweenRounds = roundRest.seconds,
         label = "",
         notes = "",
         defaultRest = Duration.ZERO,

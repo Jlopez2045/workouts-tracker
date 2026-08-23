@@ -27,11 +27,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +58,7 @@ import dev.xrob0t.base.core.model.RoutineId
 import dev.xrob0t.base.core.model.toNotation
 import dev.xrob0t.base.feature.routines.R
 import dev.xrob0t.base.feature.routines.messageRes
+import dev.xrob0t.base.feature.routines.startMessageRes
 
 @Composable
 internal fun RoutinesScreen(
@@ -66,8 +70,21 @@ internal fun RoutinesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val deleting by viewModel.deleting.collectAsStateWithLifecycle()
+    val startError by viewModel.startError.collectAsStateWithLifecycle()
     val copyToClipboard = rememberClipboardWriter()
     val names = (uiState as? RoutinesUiState.Content)?.exerciseNames.orEmpty()
+
+    // A refused start used to do nothing at all: no navigation, and an error
+    // the ViewModel published that nothing read. Silence is the worst possible
+    // answer here, because the button looks broken rather than blocked.
+    val snackbarHostState = remember { SnackbarHostState() }
+    val startMessage = startError?.let { stringResource(it.startMessageRes()) }
+
+    LaunchedEffect(startMessage) {
+        val message = startMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.onStartErrorShown()
+    }
 
     deleting?.let { routine ->
         DeleteDialog(
@@ -79,6 +96,7 @@ internal fun RoutinesScreen(
 
     RoutinesContent(
         uiState = uiState,
+        snackbarHostState = snackbarHostState,
         actions =
         RoutineListActions(
             onCreateRoutine = onCreateRoutine,
@@ -130,9 +148,15 @@ internal data class RoutineListActions(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RoutinesContent(uiState: RoutinesUiState, actions: RoutineListActions, modifier: Modifier = Modifier) {
+internal fun RoutinesContent(
+    uiState: RoutinesUiState,
+    actions: RoutineListActions,
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {

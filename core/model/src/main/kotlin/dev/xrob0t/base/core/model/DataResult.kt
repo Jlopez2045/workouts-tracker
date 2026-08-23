@@ -45,10 +45,10 @@ sealed interface DataError {
             REPS,
             LOAD,
             REST,
-            ROUNDS,
             EXERCISE,
             URL,
             TITLE,
+            BODY,
             TAGS,
         }
 

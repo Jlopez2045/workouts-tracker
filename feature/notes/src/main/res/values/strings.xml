@@ -3,6 +3,7 @@
     <!-- Notes list -->
     <string name="notes_title">Notes</string>
     <string name="notes_new">New note</string>
+    <string name="notes_open_file">Open file</string>
     <string name="notes_search">Search notes</string>
     <string name="notes_clear_search">Clear search</string>
     <string name="notes_untitled">Untitled</string>
@@ -32,6 +33,18 @@
     <string name="note_edit_redo">Redo</string>
     <string name="note_edit_title_hint">Title</string>
     <string name="note_edit_body_hint">Write it down. **bold**, *italic*, # heading, - list, &gt; quote. Paste a link and it previews itself.</string>
+    <string name="note_import_failed">That file would not open</string>
+    <string name="note_import_unreadable">The app that shared it may no longer be allowing access. Try opening it again.</string>
+    <string name="note_import_too_large">It is too large to keep as a note.</string>
+    <string name="note_section_open">Open this section</string>
+    <string name="note_section_close">Close this section</string>
+    <string name="note_section_opened">Open</string>
+    <string name="note_section_closed">Closed</string>
+    <string name="note_expand_all">Open every section</string>
+    <string name="note_collapse_all">Close every section</string>
+    <string name="note_scroll_up">Previous section. Hold to go to the top.</string>
+    <string name="note_scroll_down">Next section. Hold to go to the end.</string>
+    <string name="note_preview_go">Go there</string>
     <string name="note_edit_tags">Tags</string>
     <string name="note_edit_tag_hint">Add a tag, then press done</string>
     <string name="note_edit_remove_tag">Remove tag</string>

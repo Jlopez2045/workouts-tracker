@@ -87,14 +87,26 @@ data class WorkoutSession internal constructor(
         step = step,
         sessionId = id,
         routineId = routineId,
-        // Counted by position, not by id: a session snapshotted but not yet
-        // written has no ids to tell its steps apart, and position is what
-        // orders them anyway.
-        ordinal = workSteps
-            .filter { it.exerciseId == step.exerciseId && it.type == step.type }
-            .indexOfFirst { it.position == step.position }
-            .coerceAtLeast(0),
+        ordinal = setPositions()[step.position]?.index ?: 0,
     )
+
+    /**
+     * Where every work step sits among the sets asking the same thing of the
+     * same exercise — "set 2 of 3" — worked out in one pass.
+     *
+     * One pass, and keyed by position, for two reasons. A session snapshotted
+     * but not yet written has no ids to tell its steps apart, and position is
+     * what orders them anyway; and the list asks this question of every row it
+     * draws, so answering it per row would walk the whole plan once per row.
+     */
+    fun setPositions(): Map<Int, SetPosition> {
+        val counted = mutableMapOf<Pair<ExerciseId, WorkSetType>, MutableList<Int>>()
+        workSteps.forEach { counted.getOrPut(it.exerciseId to it.type) { mutableListOf() } += it.position }
+
+        return counted.values.flatMap { positions ->
+            positions.mapIndexed { index, position -> position to SetPosition(index, positions.size) }
+        }.toMap()
+    }
 
     companion object {
         @Suppress("LongParameterList") // Mirrors the row it rebuilds, field for field.
@@ -110,6 +122,14 @@ data class WorkoutSession internal constructor(
             WorkoutSession(id, routineId, routineName, startedAtUtcMillis, finishedAtUtcMillis, notes, steps)
     }
 }
+
+/**
+ * Which set of its exercise this is, and how many there are.
+ *
+ * Both halves together because the card says both — "set 2 of 3" — and because
+ * the second is what decides whether the first is worth showing at all.
+ */
+data class SetPosition(val index: Int, val total: Int)
 
 /**
  * What makes one set comparable to another, for the "last time" reference.

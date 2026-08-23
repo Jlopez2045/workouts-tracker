@@ -8,9 +8,9 @@ package dev.xrob0t.base.core.model
  * nothing here is a reference — the name, the targets and the loads are all
  * copied.
  *
- * Rounds are unrolled: a block of `×3` yields three consecutive rounds of its
- * steps, each tagged with its round number. That is what you actually perform,
- * and it means the logger never has to work out "which round am I on".
+ * A flat copy: the routine already spells every set out, so this is close to an
+ * identity over the step lists. Rest is a step like any other here, which is why
+ * the logger never has to special-case "is there a gap after this one".
  *
  * Pure, so the whole expansion is unit-testable without a database.
  */
@@ -18,37 +18,27 @@ fun Routine.toSessionSteps(): List<SessionStep> {
     val steps = mutableListOf<SessionStep>()
 
     blocks.sortedBy(RoutineBlock::position).forEachIndexed { blockIndex, block ->
-        repeat(block.rounds) { round ->
-            block.steps.sortedBy(RoutineStep::position).forEach { step ->
-                steps += step.toSessionStep(steps.size, blockIndex, round + 1)
-            }
-
-            // The gap between rounds is a rest like any other, so it becomes a
-            // step rather than a property the logger would have to special-case.
-            val isLastRound = round == block.rounds - 1
-            if (!isLastRound && block.restBetweenRounds.inWholeSeconds > 0) {
-                steps += SessionStep.Rest.fromStorage(
-                    id = SessionStepId.NONE,
-                    position = steps.size,
-                    blockIndex = blockIndex,
-                    round = round + 1,
-                    planned = block.restBetweenRounds,
-                    actualSeconds = null,
-                    isSkipped = false,
-                )
-            }
+        block.steps.sortedBy(RoutineStep::position).forEach { step ->
+            steps += step.toSessionStep(steps.size, blockIndex)
         }
     }
     return steps
 }
 
-private fun RoutineStep.toSessionStep(position: Int, blockIndex: Int, round: Int): SessionStep = when (this) {
+/**
+ * Sessions recorded before routines spelled their sets out carry a real round
+ * number, and history is not rewritten — but nothing prescribes rounds any more,
+ * so everything snapshotted from here belongs to the first and only pass.
+ */
+private const val FIRST_ROUND = 1
+
+private fun RoutineStep.toSessionStep(position: Int, blockIndex: Int): SessionStep = when (this) {
     is RoutineStep.Work ->
         SessionStep.Work.fromStorage(
             id = SessionStepId.NONE,
             position = position,
             blockIndex = blockIndex,
-            round = round,
+            round = FIRST_ROUND,
             exerciseId = exerciseId,
             prescribedExerciseId = exerciseId,
             type = type,
@@ -63,7 +53,7 @@ private fun RoutineStep.toSessionStep(position: Int, blockIndex: Int, round: Int
             id = SessionStepId.NONE,
             position = position,
             blockIndex = blockIndex,
-            round = round,
+            round = FIRST_ROUND,
             planned = duration,
             actualSeconds = null,
             isSkipped = false,

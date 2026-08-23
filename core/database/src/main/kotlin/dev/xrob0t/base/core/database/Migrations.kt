@@ -423,3 +423,132 @@ val MIGRATION_8_9 = Migration(8, 9) { connection ->
         "CREATE INDEX IF NOT EXISTS `index_note_exercises_exercise_id` ON `note_exercises` (`exercise_id`)",
     )
 }
+
+/**
+ * Writes every set out in full, and retires `rounds`.
+ *
+ * A block used to be a step list plus a multiplier, which made all repetitions
+ * identical by construction: the third set of a superset could not ask for a
+ * harder RIR than the first, and a rest could not happen once at the end without
+ * also happening after every round. Both were real limits people hit.
+ *
+ * So the multiplier is expanded here, once, into the steps it always stood for.
+ * The direction matters — expanding is lossless, and every routine performs
+ * exactly as it did before, because this is precisely what `toSessionSteps` did
+ * at the moment a workout started. The rest between rounds becomes what it
+ * already was in a session: an ordinary rest step in the gaps.
+ *
+ * Sessions are untouched. They were snapshotted flat already, so history needs
+ * nothing done to it.
+ */
+val MIGRATION_9_10 = Migration(9, 10) { connection ->
+    // Positions leave room for the between-rounds rest, so a round occupies its
+    // steps plus that gap — exactly the layout a session was expanded into.
+    connection.execSQL(
+        """
+        CREATE TEMP TABLE `block_shape` AS
+        SELECT
+            b.id AS block_id,
+            b.rounds AS rounds,
+            b.rest_between_rounds_seconds AS gap,
+            (SELECT COUNT(*) FROM `routine_steps` s WHERE s.block_id = b.id) AS per_round,
+            (SELECT COUNT(*) FROM `routine_steps` s WHERE s.block_id = b.id)
+                + (CASE WHEN b.rest_between_rounds_seconds > 0 THEN 1 ELSE 0 END) AS stride
+        FROM `routine_blocks` b
+        """.trimIndent(),
+    )
+
+    // Rounds counted from 2: the first round is the rows already stored, and
+    // their positions are already right.
+    connection.execSQL(
+        """
+        CREATE TEMP TABLE `round_seq` AS
+        WITH RECURSIVE seq(n) AS (
+            SELECT 1
+            UNION ALL
+            SELECT n + 1 FROM seq WHERE n < (SELECT IFNULL(MAX(rounds), 1) FROM `block_shape`)
+        )
+        SELECT n FROM seq
+        """.trimIndent(),
+    )
+
+    // Materialised first: inserting into `routine_steps` while selecting from it
+    // risks reading rows this same statement is writing.
+    connection.execSQL(
+        """
+        CREATE TEMP TABLE `expanded_steps` AS
+        SELECT
+            s.block_id AS block_id,
+            (r.n - 1) * sh.stride + s.position AS position,
+            s.kind AS kind, s.exercise_id AS exercise_id, s.work_type AS work_type,
+            s.effort_kind AS effort_kind, s.effort_reps_min AS effort_reps_min,
+            s.effort_reps_max AS effort_reps_max, s.effort_seconds AS effort_seconds,
+            s.effort_metres AS effort_metres, s.effort_kcal AS effort_kcal,
+            s.load_kind AS load_kind, s.load_grams AS load_grams,
+            s.load_percent AS load_percent, s.load_rir AS load_rir,
+            s.rest_seconds AS rest_seconds
+        FROM `routine_steps` s
+        JOIN `block_shape` sh ON sh.block_id = s.block_id
+        JOIN `round_seq` r ON r.n <= sh.rounds AND r.n > 1
+        """.trimIndent(),
+    )
+
+    connection.execSQL(
+        """
+        INSERT INTO `routine_steps` (
+            `block_id`, `position`, `kind`, `exercise_id`, `work_type`,
+            `effort_kind`, `effort_reps_min`, `effort_reps_max`, `effort_seconds`,
+            `effort_metres`, `effort_kcal`, `load_kind`, `load_grams`,
+            `load_percent`, `load_rir`, `rest_seconds`
+        )
+        SELECT
+            `block_id`, `position`, `kind`, `exercise_id`, `work_type`,
+            `effort_kind`, `effort_reps_min`, `effort_reps_max`, `effort_seconds`,
+            `effort_metres`, `effort_kcal`, `load_kind`, `load_grams`,
+            `load_percent`, `load_rir`, `rest_seconds`
+        FROM `expanded_steps`
+        """.trimIndent(),
+    )
+
+    // One rest in each gap, so `rounds - 1` of them, and none after the last.
+    connection.execSQL(
+        """
+        INSERT INTO `routine_steps` (`block_id`, `position`, `kind`, `rest_seconds`)
+        SELECT sh.block_id, (r.n - 1) * sh.stride + sh.per_round, 'REST', sh.gap
+        FROM `block_shape` sh
+        JOIN `round_seq` r ON r.n <= sh.rounds - 1
+        WHERE sh.gap > 0
+        """.trimIndent(),
+    )
+
+    connection.execSQL("DROP TABLE `expanded_steps`")
+    connection.execSQL("DROP TABLE `round_seq`")
+    connection.execSQL("DROP TABLE `block_shape`")
+
+    // SQLite cannot drop a column in every version Room supports, so the table
+    // is rebuilt without them.
+    connection.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS `routine_blocks_new` (
+            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            `routine_id` INTEGER NOT NULL,
+            `position` INTEGER NOT NULL,
+            `label` TEXT NOT NULL,
+            `notes` TEXT NOT NULL DEFAULT '',
+            `default_rest_seconds` INTEGER NOT NULL,
+            FOREIGN KEY(`routine_id`) REFERENCES `routines`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+        )
+        """.trimIndent(),
+    )
+    connection.execSQL(
+        """
+        INSERT INTO `routine_blocks_new` (`id`, `routine_id`, `position`, `label`, `notes`, `default_rest_seconds`)
+        SELECT `id`, `routine_id`, `position`, `label`, `notes`, `default_rest_seconds` FROM `routine_blocks`
+        """.trimIndent(),
+    )
+    connection.execSQL("DROP TABLE `routine_blocks`")
+    connection.execSQL("ALTER TABLE `routine_blocks_new` RENAME TO `routine_blocks`")
+    connection.execSQL(
+        "CREATE INDEX IF NOT EXISTS `index_routine_blocks_routine_id` ON `routine_blocks` (`routine_id`)",
+    )
+}

@@ -38,6 +38,31 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                     // Replace with a real signingConfig before shipping.
                     signingConfig = signingConfigs.getByName("debug")
                 }
+
+                // Release speed, on the app you already have installed.
+                //
+                // A debug build is not the app: unminified, `debuggable`, and
+                // running under the JIT rather than compiled ahead of time. On a
+                // 120Hz screen that difference is the whole frame budget —
+                // measured on this project, 11ms a frame against 7ms for the
+                // same screen built for release.
+                //
+                // So this is a release build wearing the debug application id.
+                // That is the point of it: same id and same signing key means
+                // installing it *replaces* the debug app rather than sitting
+                // beside it, and the training log stays where it is. It is how
+                // you find out what the app actually feels like, and how any
+                // measurement of it is taken.
+                create("fast") {
+                    initWith(getByName("release"))
+                    applicationIdSuffix = ".debug"
+                    versionNameSuffix = "-fast"
+                    isDebuggable = false
+                    signingConfig = signingConfigs.getByName("debug")
+                    // Feature modules build debug and release only; this tells
+                    // Gradle which of theirs to use for this one.
+                    matchingFallbacks += "release"
+                }
             }
 
             packaging {

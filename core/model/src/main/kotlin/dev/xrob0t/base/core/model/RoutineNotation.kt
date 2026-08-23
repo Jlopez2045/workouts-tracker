@@ -32,7 +32,7 @@ fun Routine.toNotation(names: Map<ExerciseId, String>): String = buildString {
 }.trimEnd()
 
 private fun Routine.headline(): String {
-    val sets = blocks.sumOf { it.workSteps.size * it.rounds }
+    val sets = blocks.sumOf { it.workSteps.size }
     return "${exerciseCount.plural("exercise")} · ${sets.plural("set")} · ~${estimatedDuration.inWholeMinutes} min"
 }
 
@@ -48,20 +48,12 @@ private fun RoutineBlock.toNotation(letter: Char, names: Map<ExerciseId, String>
     // are the same. Anything that differs stays on its own line.
     runs().forEach { run -> appendLine("   ${run.toNotation(letter, this@toNotation, names)}") }
 
-    if (rounds > 1 && restBetweenRounds.inWholeSeconds > 0) {
-        appendLine("   Rest between rounds ${restBetweenRounds.inWholeSeconds.toClock()}")
-    }
     if (notes.isNotBlank()) appendLine("   Note: $notes")
 }
 
 private fun RoutineBlock.heading(names: Map<ExerciseId, String>): String {
     val title = label.ifBlank { exerciseIds.mapNotNull(names::get).joinToString(" + ").ifBlank { "Untitled" } }
-    val shape = when {
-        rounds > 1 && isMultiExercise -> " — superset, ×$rounds rounds"
-        rounds > 1 -> " — ×$rounds rounds"
-        isMultiExercise -> " — superset"
-        else -> ""
-    }
+    val shape = if (isMultiExercise) " — superset" else ""
     return title + shape
 }
 

@@ -44,5 +44,12 @@ internal fun Project.configureAndroidCompose(commonExtension: CommonExtension) {
         add("debugImplementation", libs.findLibrary("androidx-compose-ui-test-manifest").get())
 
         add("androidTestImplementation", libs.findLibrary("androidx-compose-ui-test-junit4").get())
+
+        // Compose's test artifact still drags in Espresso 3.5, which calls a
+        // framework method that no longer exists — every UI test on a current
+        // system image dies in `Espresso.onIdle` before it reaches an assertion.
+        // Named here so the version is the catalog's decision rather than a
+        // transitive accident.
+        add("androidTestImplementation", libs.findLibrary("androidx-test-espresso-core").get())
     }
 }

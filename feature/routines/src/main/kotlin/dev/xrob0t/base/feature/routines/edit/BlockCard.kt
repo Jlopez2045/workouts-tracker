@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,7 +43,7 @@ import dev.xrob0t.base.core.model.WorkStepDraft
 import dev.xrob0t.base.feature.routines.R
 
 /**
- * One block: an ordered run of steps performed some number of rounds.
+ * One block: an ordered run of steps, each written out and performed once.
  *
  * The card is flat — a hairline-separated section on the page rather than a
  * floating surface. Elevation would imply these are independent objects; they
@@ -81,7 +82,7 @@ internal fun BlockCard(
             )
         }
 
-        BlockRail(rounds = block.rounds, modifier = Modifier.padding(top = 10.dp)) {
+        BlockRail(modifier = Modifier.padding(top = 10.dp)) {
             Column {
                 StepList(index, block, names, actions)
                 AddRow(index, actions)
@@ -138,7 +139,7 @@ private fun BlockHeader(
 }
 
 /**
- * Rounds and merging live *below* the steps, not above them.
+ * Duplicating and merging live *below* the steps, not above them.
  *
  * They describe what happens to the block as a whole, so they read as a footnote
  * to the list rather than a header competing with the exercise name.
@@ -156,17 +157,17 @@ private fun BlockFooter(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.padding(start = 28.dp, end = 12.dp, top = 2.dp),
     ) {
-        RoundsMenu(block.rounds) { actions.onRounds(index, it) }
+        // The one-tap answer to "and again": writes another copy of these steps
+        // out, which is what a round count used to stand for.
+        TextButton(
+            onClick = { actions.onDuplicateSteps(index) },
+            modifier = Modifier.testTag("routineEdit:duplicate"),
+        ) {
+            Text(stringResource(R.string.routine_edit_duplicate), style = MaterialTheme.typography.labelLarge)
+        }
 
         TextButton(onClick = onEditNotes) {
             Text(stringResource(R.string.routine_edit_note), style = MaterialTheme.typography.labelLarge)
-        }
-
-        if (block.rounds > 1) {
-            RestMenu(
-                seconds = block.restBetweenRounds.inWholeSeconds.toInt(),
-                labelRes = R.string.routine_edit_round_rest,
-            ) { actions.onRestBetweenRounds(index, it) }
         }
 
         if (!isFirst) {
@@ -253,47 +254,6 @@ private fun CompactIcon(
 ) {
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(36.dp)) {
         Icon(icon, contentDescription = stringResource(descriptionRes), modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun RoundsMenu(rounds: Int, onPick: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) {
-        Text(
-            text = pluralStringResource(R.plurals.routine_edit_rounds, rounds, rounds),
-            style = MaterialTheme.typography.labelLarge,
-        )
-    }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        ROUND_OPTIONS.forEach { value ->
-            DropdownMenuItem(
-                text = { Text(pluralStringResource(R.plurals.routine_edit_rounds, value, value)) },
-                onClick = {
-                    open = false
-                    onPick(value)
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun RestMenu(seconds: Int, labelRes: Int, onPick: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) {
-        Text(stringResource(labelRes, seconds.formatClock()), style = MaterialTheme.typography.labelLarge)
-    }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        RoutineEditViewModel.REST_PRESETS.forEach { preset ->
-            DropdownMenuItem(
-                text = { Text(preset.inWholeSeconds.toInt().formatClock()) },
-                onClick = {
-                    open = false
-                    onPick(preset.inWholeSeconds.toInt())
-                },
-            )
-        }
     }
 }
 

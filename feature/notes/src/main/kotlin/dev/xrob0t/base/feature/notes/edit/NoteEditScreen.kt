@@ -1,5 +1,6 @@
 package dev.xrob0t.base.feature.notes.edit
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,24 +33,32 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.xrob0t.base.core.designsystem.component.EmptyState
 import dev.xrob0t.base.core.designsystem.component.LinkPreviewStrip
 import dev.xrob0t.base.core.designsystem.component.RequestPreview
-import dev.xrob0t.base.feature.notes.MarkdownText
+import dev.xrob0t.base.core.model.DataError
+import dev.xrob0t.base.core.model.webLinks
+import dev.xrob0t.base.feature.notes.PinchToZoomText
 import dev.xrob0t.base.feature.notes.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Writing a note.
@@ -82,8 +91,17 @@ internal fun NoteEditScreen(
         if (uiState.isSaved) onDone()
     }
 
+    // Reading gives the note the whole screen: the bar slides away as you go
+    // down the page and comes back the moment you go up, so the chrome is one
+    // gesture away rather than permanently occupying the top of a long read.
+    // Writing keeps it pinned — Save, undo and redo have to be reachable.
+    val topBar = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    LaunchedEffect(isReading) { if (!isReading) topBar.state.heightOffset = 0f }
+
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .then(if (isReading) Modifier.nestedScroll(topBar.nestedScrollConnection) else Modifier),
         topBar = {
             EditTopBar(
                 uiState = uiState,
@@ -92,17 +110,35 @@ internal fun NoteEditScreen(
                 onToggleReading = { isReading = !isReading },
                 onDone = onDone,
                 onAskDelete = { confirmingDelete = true },
+                scrollBehavior = topBar.takeIf { isReading },
             )
         },
     ) { innerPadding ->
-        if (uiState.isLoading) {
-            Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            return@Scaffold
+        PinchToZoomText(
+            initialScale = remember(viewModel) { viewModel.reading.textScale() },
+            onScaleSettled = viewModel.reading::setTextScale,
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            EditContent(uiState, viewModel, isReading)
         }
-
-        EditBody(uiState, viewModel, isReading, Modifier.padding(innerPadding))
     }
 
+    EditOverlays(
+        uiState = uiState,
+        viewModel = viewModel,
+        confirmingDelete = confirmingDelete,
+        onDeleteAnswered = { confirmingDelete = false },
+    )
+}
+
+/** The sheet and the dialog: on top of the page, and not part of describing it. */
+@Composable
+private fun EditOverlays(
+    uiState: NoteEditUiState,
+    viewModel: NoteEditViewModel,
+    confirmingDelete: Boolean,
+    onDeleteAnswered: () -> Unit,
+) {
     if (uiState.isPickingExercise) {
         ExercisePickerSheet(
             exercises = uiState.exercises,
@@ -115,16 +151,56 @@ internal fun NoteEditScreen(
     if (confirmingDelete) {
         DeleteDialog(
             onConfirm = {
-                confirmingDelete = false
+                onDeleteAnswered()
                 viewModel.onDelete()
             },
-            onDismiss = { confirmingDelete = false },
+            onDismiss = onDeleteAnswered,
         )
     }
 }
 
+/**
+ * What the page holds: the note, or the reason there isn't one yet.
+ *
+ * A file that would not open leaves nothing to edit, so it is said out loud —
+ * without it the user comes back from another app to a blank page and no way to
+ * tell whether it was the file or the app that failed.
+ */
+@Composable
+private fun EditContent(
+    uiState: NoteEditUiState,
+    viewModel: NoteEditViewModel,
+    isReading: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    when {
+        uiState.isLoading -> Box(modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+
+        uiState.importFailure != null -> EmptyState(
+            headline = stringResource(R.string.note_import_failed),
+            action = stringResource(uiState.importFailure.importMessageRes()),
+            modifier = modifier.testTag("noteEdit:importFailed"),
+        )
+
+        else -> EditBody(uiState, viewModel, isReading, modifier)
+    }
+}
+
+/**
+ * Why the file did not open, in words that tell the user what to do next.
+ *
+ * Only the two failures a reader can actually produce are named; anything else
+ * is a bug, and a bug should not pretend to be advice.
+ */
+@StringRes
+private fun DataError.importMessageRes(): Int = when (this) {
+    is DataError.Validation -> R.string.note_import_too_large
+    else -> R.string.note_import_unreadable
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@Suppress("LongParameterList") // One bar, one set of actions; splitting it would only move the list.
 private fun EditTopBar(
     uiState: NoteEditUiState,
     viewModel: NoteEditViewModel,
@@ -132,8 +208,10 @@ private fun EditTopBar(
     onToggleReading: () -> Unit,
     onDone: () -> Unit,
     onAskDelete: () -> Unit,
+    scrollBehavior: TopAppBarScrollBehavior?,
 ) {
     TopAppBar(
+        scrollBehavior = scrollBehavior,
         title = {
             Text(
                 text = stringResource(if (uiState.isNew) R.string.note_edit_new else R.string.note_edit_title),
@@ -271,9 +349,57 @@ private fun HistoryArrow(
     }
 }
 
-/** The page itself: write, then say what it is about. */
+/**
+ * The page itself: write, then say what it is about.
+ *
+ * Reading and writing are two lists rather than one with branches in it. A note
+ * being read is thousands of blocks and has to be lazy; a note being edited is
+ * one text field, where laziness buys nothing — and keeping them apart is what
+ * lets the read side parse once per note instead of once per keystroke.
+ */
 @Composable
 private fun EditBody(uiState: NoteEditUiState, viewModel: NoteEditViewModel, isReading: Boolean, modifier: Modifier) {
+    if (isReading) {
+        NoteReader(
+            uiState = uiState,
+            saved = remember(uiState.draft.id, uiState.draft.body.length) {
+                viewModel.reading.positionOf(uiState.draft.id, uiState.draft.body.length)
+            },
+            onRequestPreview = viewModel::onRequestPreview,
+            onLeave = { viewModel.reading.savePosition(uiState.draft.id, it) },
+            modifier = modifier,
+        )
+    } else {
+        WritingBody(uiState, viewModel, modifier)
+    }
+}
+
+/**
+ * The body as it was when the user last stopped typing.
+ *
+ * Everything derived from the whole note — the URLs in it, and the previews
+ * those cost — is work that the next keystroke throws away. Following the pauses
+ * instead of the keys makes that work happen once per thought rather than once
+ * per character, and it is what the reader wanted anyway: a preview of a
+ * half-typed address is a preview of nothing.
+ */
+@Composable
+private fun rememberSettledBody(body: String): String {
+    var settled by remember { mutableStateOf(body) }
+
+    LaunchedEffect(body) {
+        delay(SETTLE_MILLIS)
+        settled = body
+    }
+
+    return settled
+}
+
+/** Long enough to be a pause in typing, short enough not to feel like a wait. */
+private const val SETTLE_MILLIS = 400L
+
+@Composable
+private fun WritingBody(uiState: NoteEditUiState, viewModel: NoteEditViewModel, modifier: Modifier) {
     Column(
         modifier
             .fillMaxSize()
@@ -282,36 +408,23 @@ private fun EditBody(uiState: NoteEditUiState, viewModel: NoteEditViewModel, isR
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (isReading) {
-            NoteHeading(uiState.draft.title)
-            MarkdownText(
-                markdown = uiState.draft.body,
-                modifier = Modifier.padding(top = 4.dp),
-                titleFor = { url -> uiState.previews[url]?.title },
-            )
-        } else {
-            TitleField(uiState.draft.title, viewModel::onTitleChange)
-            BodyEditor(body = uiState.draft.body, onChange = viewModel::onBodyChange)
-        }
+        TitleField(uiState.draft.title, viewModel::onTitleChange)
+        BodyEditor(body = uiState.draft.body, onChange = viewModel::onBodyChange)
 
         LinkPreviews(uiState, viewModel::onRequestPreview)
 
-        if (!isReading) {
-            TagSection(
-                tags = uiState.draft.tags,
-                suggestions = uiState.tagSuggestions,
-                onAdd = viewModel::onAddTag,
-                onRemove = viewModel::onRemoveTag,
-            )
+        TagSection(
+            tags = uiState.draft.tags,
+            suggestions = uiState.tagSuggestions,
+            onAdd = viewModel::onAddTag,
+            onRemove = viewModel::onRemoveTag,
+        )
 
-            ExerciseSection(
-                selected = uiState.selectedExercises,
-                onOpenPicker = { viewModel.onOpenExercisePicker(true) },
-                onRemove = viewModel::onToggleExercise,
-            )
-        } else {
-            ReadOnlyChips(uiState)
-        }
+        ExerciseSection(
+            selected = uiState.selectedExercises,
+            onOpenPicker = { viewModel.onOpenExercisePicker(true) },
+            onRemove = viewModel::onToggleExercise,
+        )
 
         Box(Modifier.padding(bottom = 24.dp))
     }
@@ -319,7 +432,7 @@ private fun EditBody(uiState: NoteEditUiState, viewModel: NoteEditViewModel, isR
 
 /** The title as a heading rather than a field, when the note is being read. */
 @Composable
-private fun NoteHeading(title: String) {
+internal fun NoteHeading(title: String) {
     if (title.isBlank()) return
 
     Text(
@@ -338,10 +451,12 @@ private fun NoteHeading(title: String) {
  * time a link was edited.
  */
 @Composable
-private fun LinkPreviews(uiState: NoteEditUiState, onRequestPreview: (String) -> Unit) {
-    // Scanning the whole note for URLs is cheap, but it was happening on every
-    // keystroke; the body decides the answer, so the body is what keys it.
-    val links = remember(uiState.draft.body) { uiState.links }
+internal fun LinkPreviews(uiState: NoteEditUiState, onRequestPreview: (String) -> Unit) {
+    // Keyed on the body the user has *stopped* changing. Scanning a long note
+    // for URLs on every keystroke is work thrown away by the next one, and a
+    // preview that appeared mid-word would be a preview of half an address.
+    val settled = rememberSettledBody(uiState.draft.body)
+    val links = remember(settled) { settled.webLinks() }
     if (links.isEmpty()) return
 
     Column(
@@ -378,7 +493,7 @@ private fun DeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReadOnlyChips(uiState: NoteEditUiState) {
+internal fun ReadOnlyChips(uiState: NoteEditUiState) {
     val tags = uiState.draft.tags.sorted()
     val exercises = uiState.selectedExercises
     if (tags.isEmpty() && exercises.isEmpty()) return

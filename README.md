@@ -108,6 +108,20 @@ should be its namespace and its own dependencies — nothing else.
 | `base.jvm.library` | pure-Kotlin module, no Android |
 | `base.room` | Room via KSP, schema export to `schemas/` |
 
+Three build types:
+
+| Type | What it is | When |
+|---|---|---|
+| `debug` | debuggable, unminified, `.debug` app id | writing code |
+| `release` | minified, shrunk, the shipping app | shipping |
+| `fast` | `release` settings under the **`.debug` app id** | using it, and measuring it |
+
+`fast` exists because a debug build is not the app: it renders at roughly 11ms a
+frame against release's 7ms, which on a 120Hz screen is the difference between
+smooth and not. Sharing the debug app id means `installFast` upgrades the debug
+app in place and keeps the training log, so the same install can be measured,
+lived with, and swapped back to `installDebug` when something needs a debugger.
+
 Adding a feature module:
 
 1. `mkdir -p feature/foo/src/main/kotlin/...`

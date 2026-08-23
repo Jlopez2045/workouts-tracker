@@ -4,11 +4,13 @@ import dev.xrob0t.base.core.model.ExerciseId
 import dev.xrob0t.base.core.model.RestStepDraft
 import dev.xrob0t.base.core.model.RoutineBlockDraft
 import dev.xrob0t.base.core.model.RoutineDraft
+import dev.xrob0t.base.core.model.RoutineStepId
 import dev.xrob0t.base.core.model.WorkSetType
 import dev.xrob0t.base.core.model.WorkStepDraft
 import dev.xrob0t.base.feature.routines.edit.addBlock
 import dev.xrob0t.base.feature.routines.edit.addRest
 import dev.xrob0t.base.feature.routines.edit.addStep
+import dev.xrob0t.base.feature.routines.edit.duplicateSteps
 import dev.xrob0t.base.feature.routines.edit.mergeUp
 import dev.xrob0t.base.feature.routines.edit.moveBlock
 import dev.xrob0t.base.feature.routines.edit.moveStep
@@ -67,7 +69,7 @@ class RoutineDraftEditsTest {
 
     /**
      * Merging is how a superset, tri-set or circuit is built: two blocks become
-     * one, and `rounds` then decides how many times the whole thing runs.
+     * one, and duplicating its steps is how it comes to run more than once.
      */
     @Test
     fun `merging up combines two blocks into one`() {
@@ -76,6 +78,61 @@ class RoutineDraftEditsTest {
         assertEquals(1, merged.blocks.size)
         assertEquals(listOf(squat, bench), merged.blocks.single().exerciseIds)
         assertTrue(merged.blocks.single().isMultiExercise)
+    }
+
+    /**
+     * The action that replaced the round multiplier. It has to produce *steps*,
+     * because the whole point is that the copy can then be changed on its own —
+     * a second pass of a superset asking for a harder RIR than the first.
+     */
+    @Test
+    fun `duplicating a block's steps writes another pass of them out`() {
+        val superset = twoBlocks.mergeUp(1)
+
+        val twice = superset.duplicateSteps(0)
+
+        assertEquals(listOf(squat, bench), twice.blocks.single().exerciseIds)
+        assertEquals(
+            listOf<Any>(
+                WorkStepDraft::class,
+                WorkStepDraft::class,
+                RestStepDraft::class,
+                WorkStepDraft::class,
+                WorkStepDraft::class,
+            ),
+            twice.blocks.single().steps.map { it::class },
+        )
+    }
+
+    /**
+     * A copy is a *new* step, so it carries no stored id — otherwise saving would
+     * write it over the row it was copied from instead of beside it.
+     */
+    @Test
+    fun `duplicated steps do not carry the original's stored id`() {
+        val stored = RoutineDraft(
+            blocks = listOf(
+                RoutineBlockDraft(steps = listOf(WorkStepDraft(id = RoutineStepId(42), exerciseId = squat))),
+            ),
+        )
+
+        val steps = stored.duplicateSteps(0).blocks.single().steps
+
+        assertEquals(RoutineStepId(42), steps.first().id)
+        assertEquals(RoutineStepId.NONE, steps.last().id)
+    }
+
+    /** A drop set ends on a work step deliberately; duplicating must not fuse the two. */
+    @Test
+    fun `duplicating separates the passes with a rest`() {
+        val twice = RoutineDraft().addBlock(squat).duplicateSteps(0)
+
+        assertTrue(twice.blocks.single().steps[1] is RestStepDraft)
+    }
+
+    @Test
+    fun `duplicating an out-of-range block is ignored`() {
+        assertEquals(twoBlocks, twoBlocks.duplicateSteps(99))
     }
 
     @Test

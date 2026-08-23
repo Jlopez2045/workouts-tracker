@@ -59,7 +59,7 @@ data class Routine internal constructor(
 }
 
 /**
- * An ordered run of steps, performed [rounds] times.
+ * An ordered run of steps, written out in full.
  *
  * This one shape replaces what used to be "an entry, plus a `supersetGroup`
  * column to staple entries together". Because a step carries its own exercise,
@@ -72,21 +72,23 @@ data class Routine internal constructor(
  * | Drop set | consecutive `Work`, same exercise, descending load, no `Rest` |
  * | Mechanical drop set | consecutive `Work`, **different** exercise, same load, no `Rest` |
  * | Rest-pause / myo-reps | `Work, Rest(15s), Work, Rest(15s), Work` |
- * | Superset / giant set | `rounds > 1`, several exercises, [restBetweenRounds] |
- * | Circuit | `rounds > 1`, many exercises and short rests |
- * | Barbell complex | `rounds > 1`, several exercises, no rest between steps |
- * | Intervals | `rounds > 1`, `[Work(Timed), Rest]` |
+ * | Superset / giant set | several exercises interleaved, `A, B, Rest, A, B, Rest, A, B` |
+ * | Circuit | the same, with many exercises and short rests |
+ * | Barbell complex | several exercises with no rest between them |
+ * | Intervals | `Work(Timed), Rest` written out as many times as it is performed |
  *
  * None of those needs a flag. The structure *is* the meaning.
+ *
+ * Every set is spelled out rather than multiplied by a round count. A multiplier
+ * is smaller to store, but it forces every repetition to be identical — so the
+ * third set of a superset could not ask for a harder RIR than the first, and a
+ * rest could not happen once at the end without also happening after every
+ * round. Writing the sets out is what makes each one addressable.
  */
 @ConsistentCopyVisibility
 data class RoutineBlock internal constructor(
     val id: RoutineBlockId,
     val position: Int,
-    /** How many times the whole step list is performed. 1 for a plain exercise. */
-    val rounds: Int,
-    /** Applies between rounds only — zero is legitimate, e.g. a complex. */
-    val restBetweenRounds: Duration,
     /** Optional display name: "Giant set A". Empty means "name it from the steps". */
     val label: String,
     /**
@@ -105,37 +107,28 @@ data class RoutineBlock internal constructor(
     val exerciseIds: List<ExerciseId> get() = workSteps.map(RoutineStep.Work::exerciseId).distinct()
 
     /**
-     * More than one exercise in a repeated block is what people call a superset,
-     * tri-set or circuit. Derived rather than stored: a flag could disagree with
-     * the steps, a derivation cannot.
+     * More than one exercise in a block is what people call a superset, tri-set
+     * or circuit. Derived rather than stored: a flag could disagree with the
+     * steps, a derivation cannot.
      */
     val isMultiExercise: Boolean get() = exerciseIds.size > 1
 
     /** Sets that count toward training volume — warmups deliberately excluded. */
     val volumeSets: List<RoutineStep.Work> get() = workSteps.filter { it.type.countsTowardVolume }
 
-    /** Rest between rounds applies in the gaps, so `rounds - 1` times. */
-    val estimatedSeconds: Int
-        get() {
-            val perRound = steps.sumOf(RoutineStep::estimatedSeconds)
-            val betweenRounds = restBetweenRounds.inWholeSeconds.toInt() * (rounds - 1).coerceAtLeast(0)
-            return perRound * rounds + betweenRounds
-        }
+    /** Every step happens exactly once, so the estimate is simply their sum. */
+    val estimatedSeconds: Int get() = steps.sumOf(RoutineStep::estimatedSeconds)
 
     companion object {
-        const val MAX_ROUNDS = 99
-
         @Suppress("LongParameterList") // Mirrors the row it rebuilds, field for field.
         fun fromStorage(
             id: RoutineBlockId,
             position: Int,
-            rounds: Int,
-            restBetweenRounds: Duration,
             label: String,
             notes: String,
             defaultRest: Duration,
             steps: List<RoutineStep>,
-        ): RoutineBlock = RoutineBlock(id, position, rounds, restBetweenRounds, label, notes, defaultRest, steps)
+        ): RoutineBlock = RoutineBlock(id, position, label, notes, defaultRest, steps)
     }
 }
 

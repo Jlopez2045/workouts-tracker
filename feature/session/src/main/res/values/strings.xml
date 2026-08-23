@@ -17,11 +17,11 @@
     <string name="session_rest">Rest</string>
     <string name="session_rest_planned">planned %1$s</string>
     <string name="session_set">Set</string>
+    <string name="session_set_of">Set %1$d of %2$d</string>
     <string name="set_type_warmup">Warm-up</string>
     <string name="set_type_working">Working</string>
     <string name="set_type_backoff">Back-off</string>
     <string name="set_type_drop">Drop</string>
-    <string name="session_round">Round %1$d</string>
     <string name="session_target">Target %1$s</string>
     <string name="session_amrap">AMRAP</string>
     <plurals name="session_progress">

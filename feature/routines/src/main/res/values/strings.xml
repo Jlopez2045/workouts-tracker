@@ -37,11 +37,7 @@
     <string name="routine_edit_move_down">Move down</string>
     <string name="routine_edit_superset_badge">Superset</string>
     <string name="routine_edit_merge_up">Merge into previous</string>
-    <string name="routine_edit_round_rest">Between rounds %1$s</string>
-    <plurals name="routine_edit_rounds">
-        <item quantity="one">%1$d round</item>
-        <item quantity="other">%1$d rounds</item>
-    </plurals>
+    <string name="routine_edit_duplicate">Duplicate sets</string>
     <string name="routine_edit_rest">Rest %1$s</string>
     <string name="routine_edit_add_set">Add set</string>
     <string name="routine_edit_add_rest">Add rest</string>
@@ -71,7 +67,6 @@
         <item quantity="one">%1$d kcal</item>
         <item quantity="other">%1$d kcal</item>
     </plurals>
-    <string name="error_routine_rounds">Rounds must be between 1 and 99</string>
     <string name="error_routine_exercise">Pick an exercise for every set</string>
     <string name="reps_timed">%1$d s</string>
     <string name="load_absolute">%1$s kg</string>
@@ -122,6 +117,11 @@
     <string name="error_routine_out_of_range">That value is out of range</string>
     <string name="error_routine_rest">Rest must be longer than zero</string>
     <string name="error_routine_conflict">You already have a routine with that name</string>
+    <!-- Only one workout can be live at a time, so this is what a refused start
+         means. It names the way out, because the session it collides with is not
+         on this screen. -->
+    <string name="error_start_in_progress">A workout is already in progress. Finish it from History before starting another.</string>
+    <string name="error_start_failed">Could not start this workout</string>
     <string name="error_routine_not_found">That routine no longer exists</string>
     <string name="error_routine_unexpected">Something went wrong</string>
     <string name="routines_delete">Delete</string>

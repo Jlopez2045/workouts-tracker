@@ -25,7 +25,7 @@ data class RoutineEntity(
 )
 
 /**
- * An ordered run of steps performed [rounds] times.
+ * An ordered run of steps, each performed once.
  *
  * Notice what is *not* here: no `exercise_id`, and no `superset_group`. The
  * exercise lives on the step, and "is this a superset" is derived from how many
@@ -51,9 +51,6 @@ data class RoutineBlockEntity(
     val routineId: Long,
     /** Explicit ordering — a list index would not survive a partial write. */
     val position: Int,
-    val rounds: Int = 1,
-    @ColumnInfo(name = "rest_between_rounds_seconds")
-    val restBetweenRoundsSeconds: Int,
     val label: String = "",
     /**
      * Cues that apply every time this block is performed.

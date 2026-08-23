@@ -106,19 +106,14 @@ fun ValueChip(
 }
 
 /**
- * The signature device: a rail that brackets the steps belonging to one block,
- * carrying the round count when the block repeats.
+ * The signature device: a rail that brackets the steps belonging to one block.
  *
- * It encodes something true and otherwise invisible — *which steps repeat
- * together*. A superset and three straight sets look identical in a flat list;
- * bracketed, they never can.
+ * It encodes something true and otherwise invisible — *which steps belong
+ * together*. A superset and three straight sets are the same rows in a flat
+ * list; bracketed, they never read the same.
  */
 @Composable
-fun BlockRail(rounds: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val repeats = rounds > 1
-    val railColor =
-        if (repeats) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-
+fun BlockRail(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     // IntrinsicSize.Min gives the Row a real height, which is what lets the rail
     // stretch to the height of the content beside it. Without it `weight(1f)` on
     // a vertical Box resolves to zero and the rail silently disappears.
@@ -127,19 +122,11 @@ fun BlockRail(rounds: Int, modifier: Modifier = Modifier, content: @Composable (
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.width(RAIL_WIDTH.dp),
         ) {
-            if (repeats) {
-                Text(
-                    text = "×$rounds",
-                    style = NumberStyleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-            }
             Box(
                 Modifier
                     .width(2.dp)
                     .fillMaxHeight()
-                    .background(railColor, RoundedCornerShape(1.dp)),
+                    .background(MaterialTheme.colorScheme.outline, RoundedCornerShape(1.dp)),
             )
         }
         Box(Modifier.weight(1f)) { content() }

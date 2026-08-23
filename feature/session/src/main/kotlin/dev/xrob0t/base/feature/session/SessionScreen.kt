@@ -58,6 +58,7 @@ import dev.xrob0t.base.core.designsystem.theme.NumberStyleSmall
 import dev.xrob0t.base.core.model.ExerciseId
 import dev.xrob0t.base.core.model.SessionStep
 import dev.xrob0t.base.core.model.SessionStepId
+import dev.xrob0t.base.core.model.SetPosition
 import dev.xrob0t.base.core.model.WorkSetType
 
 /**
@@ -260,6 +261,9 @@ private fun Progress(done: Int, total: Int) {
 @Composable
 private fun StepList(uiState: SessionUiState, steps: List<SessionStep>, actions: SessionActions) {
     val currentId = uiState.current?.id
+    // Once per session, not once per row: the answer is the same for every row
+    // and working it out per row walks the whole plan each time.
+    val positions = remember(steps) { uiState.session?.setPositions().orEmpty() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("session:list"),
@@ -267,13 +271,14 @@ private fun StepList(uiState: SessionUiState, steps: List<SessionStep>, actions:
     ) {
         steps.groupBy(SessionStep::blockIndex).forEach { (_, blockSteps) ->
             item(key = "header-${blockSteps.first().id.value}") {
-                BlockHeader(blockSteps.blockTitle(uiState), blockSteps.rounds())
+                BlockHeader(blockSteps.blockTitle(uiState))
             }
 
             items(blockSteps, key = { it.id.value }) { step ->
                 StepRow(
                     step = step,
                     name = (step as? SessionStep.Work)?.let { uiState.nameOf(it.exerciseId) }.orEmpty(),
+                    position = positions[step.position],
                     isCurrent = step.id == currentId,
                     onClick = {
                         // A live session edits through the card, so a tap just
@@ -322,7 +327,7 @@ private fun WorkSetType.labelRes(): Int = when (this) {
 }
 
 @Composable
-private fun BlockHeader(title: String, rounds: Int) {
+private fun BlockHeader(title: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -330,13 +335,6 @@ private fun BlockHeader(title: String, rounds: Int) {
             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
     ) {
         Eyebrow(title, Modifier.weight(1f))
-        if (rounds > 1) {
-            Text(
-                text = "×$rounds",
-                style = NumberStyleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
     }
 }
 
@@ -348,10 +346,8 @@ private fun List<SessionStep>.blockTitle(uiState: SessionUiState): String = filt
     .joinToString(" + ")
     .ifBlank { stringResource(R.string.session_rest) }
 
-private fun List<SessionStep>.rounds(): Int = maxOfOrNull(SessionStep::round) ?: 1
-
 @Composable
-private fun StepRow(step: SessionStep, name: String, isCurrent: Boolean, onClick: () -> Unit) {
+private fun StepRow(step: SessionStep, name: String, position: SetPosition?, isCurrent: Boolean, onClick: () -> Unit) {
     val done = step.isSettled
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -371,7 +367,7 @@ private fun StepRow(step: SessionStep, name: String, isCurrent: Boolean, onClick
         (step as? SessionStep.Work)?.let { SetTypeTag(it.type) }
 
         Text(
-            text = step.rowLabel(name),
+            text = step.rowLabel(name, position),
             style = MaterialTheme.typography.bodyMedium,
             color =
             if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
@@ -431,7 +427,7 @@ private fun SwapSheet(uiState: SessionUiState, onPick: (ExerciseId) -> Unit, onD
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             Eyebrow(stringResource(R.string.session_swap_title), Modifier.padding(bottom = 8.dp))
             LazyColumn(Modifier.fillMaxWidth().height(SWAP_SHEET_HEIGHT.dp)) {
-                itemsIndexed(uiState.pickerExercises, key = { _, e -> e.id.value }) { _, exercise ->
+                itemsIndexed(uiState.swapChoices, key = { _, e -> e.id.value }) { _, exercise ->
                     Text(
                         text = exercise.name,
                         style = MaterialTheme.typography.bodyLarge,

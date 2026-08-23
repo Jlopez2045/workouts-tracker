@@ -24,11 +24,16 @@ internal fun BackupStatus.message(): String? = when (this) {
 
     is BackupStatus.Exported -> stringResource(R.string.settings_exported, bytes.formatBytes())
 
+    // Workouts are named first: they are what the user would grieve losing, and
+    // seeing the count is how they know the restore brought the log back and
+    // not just the shape of it.
     is BackupStatus.Imported ->
         stringResource(
             R.string.settings_imported,
+            pluralStringResource(R.plurals.settings_sessions, summary.sessions, summary.sessions),
             pluralStringResource(R.plurals.settings_exercises, summary.exercises, summary.exercises),
             pluralStringResource(R.plurals.settings_routines, summary.routines, summary.routines),
+            pluralStringResource(R.plurals.settings_notes, summary.notes, summary.notes),
             summary.exportedAtUtcMillis.formatDate(),
         )
 

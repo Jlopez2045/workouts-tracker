@@ -17,6 +17,7 @@ import dev.xrob0t.base.core.model.ProgressionReadiness
 import dev.xrob0t.base.core.model.SessionId
 import dev.xrob0t.base.core.model.SessionStep
 import dev.xrob0t.base.core.model.SessionStepId
+import dev.xrob0t.base.core.model.SetPosition
 import dev.xrob0t.base.core.model.SetResult
 import dev.xrob0t.base.core.model.WorkSetType
 import dev.xrob0t.base.core.model.WorkoutSession
@@ -24,6 +25,7 @@ import dev.xrob0t.base.core.model.suggest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -98,6 +100,18 @@ data class SessionUiState(
     val isClosed: Boolean = false,
     val error: DataError? = null,
 ) {
+    /**
+     * What the swap sheet offers.
+     *
+     * Archived movements stay in [pickerExercises], because a session that
+     * already contains one still has to resolve its name and its increment — but
+     * they are not offered. Archiving is how the user says "stop showing me
+     * this", and a set logged against an archived exercise is excluded from
+     * progression, so swapping into one silently costs the suggestion it would
+     * otherwise have earned.
+     */
+    val swapChoices: List<Exercise> get() = pickerExercises.filterNot(Exercise::isArchived)
+
     val current: SessionStep? get() = session?.let { it.stepAt(selected) ?: it.currentStep }
 
     val currentWork: SessionStep.Work? get() = current as? SessionStep.Work
@@ -140,6 +154,9 @@ data class SessionUiState(
 
     fun nameOf(id: ExerciseId): String = exerciseNames[id].orEmpty()
 
+    /** Where a step sits among the sets asking the same thing — "set 2 of 3". */
+    fun setPosition(step: SessionStep.Work): SetPosition? = session?.setPositions()?.get(step.position)
+
     /**
      * How far one tap of the weight stepper moves for this exercise.
      *
@@ -166,6 +183,19 @@ class SessionViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SessionUiState())
     val uiState: StateFlow<SessionUiState> = _uiState.asStateFlow()
 
+    /**
+     * Which step the user tapped, held as a flow rather than as a field of the
+     * state.
+     *
+     * The cursor card is a function of two things — the session and the
+     * selection — so both have to feed the one place that derives it. Clearing
+     * the selection on its own used to move the card to another step while
+     * leaving the previous step's weight, reps and progression banner under it,
+     * and the next tap on Log wrote those numbers down against the wrong
+     * exercise.
+     */
+    private val selection = MutableStateFlow<SessionStepId?>(null)
+
     init {
         viewModelScope.launch {
             when (val result = exercises.observeCatalogue(includeArchived = true).first()) {
@@ -185,9 +215,9 @@ class SessionViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            sessions.observeSession(sessionId).collect { result ->
+            combine(sessions.observeSession(sessionId), selection, ::Pair).collect { (result, selected) ->
                 when (result) {
-                    is DataResult.Success -> onSessionChanged(result.data)
+                    is DataResult.Success -> onCursorChanged(result.data, selected)
                     is DataResult.Failure -> _uiState.update { it.copy(isLoading = false, error = result.error) }
                 }
             }
@@ -197,13 +227,15 @@ class SessionViewModel @Inject constructor(
     /**
      * Refills the draft whenever the cursor lands on a new set.
      *
+     * The single place the card's numbers are decided, for both reasons they can
+     * change: the session was written to, or the user tapped a different row.
      * Keyed on the step id: a redraw for any other reason must not throw away
      * numbers the user has already adjusted.
      */
-    private suspend fun onSessionChanged(session: WorkoutSession) {
+    private suspend fun onCursorChanged(session: WorkoutSession, selected: SessionStepId?) {
         val previousStepId = _uiState.value.currentWork?.id
         val previousExerciseId = _uiState.value.currentWork?.exerciseId
-        val work = (session.stepAt(_uiState.value.selected) ?: session.currentStep) as? SessionStep.Work
+        val work = (session.stepAt(selected) ?: session.currentStep) as? SessionStep.Work
 
         // Recomputed only when the cursor lands on a different set: a redraw for
         // any other reason must not throw away numbers already adjusted, and
@@ -222,13 +254,19 @@ class SessionViewModel @Inject constructor(
 
         val draft = when {
             work == null -> null
+
             isSameStep -> state.draft
-            else -> work.suggest(previous).toDraft().bumped(progression, kept)
+
+            // Seeded from what was recorded where there is a result, so
+            // revisiting a set shows what you actually did rather than a fresh
+            // suggestion written over the top of it.
+            else -> work.result?.toDraft() ?: work.suggest(previous).toDraft().bumped(progression, kept)
         }
 
         _uiState.update {
             it.copy(
                 session = session,
+                selected = selected,
                 draft = draft,
                 previous = previous,
                 progression = progression,
@@ -281,8 +319,19 @@ class SessionViewModel @Inject constructor(
      * next set asks again, because a hard first set does not settle the second.
      */
     fun onKeepPreviousWeight() {
-        val weight = _uiState.value.progression?.weight ?: return
-        _uiState.update { it.copy(keptPreviousWeight = true, draft = it.draft?.copy(weight = weight)) }
+        val state = _uiState.value
+        val weight = state.progression?.weight ?: return
+        val step = state.currentWork ?: return
+
+        // The reps come back with the weight. [bumped] drops them to the bottom
+        // of the range because more load is being asked for; putting last week's
+        // weight back while leaving them there prescribes a set *easier* than the
+        // one already earned — 8 × 90 kg after 12 × 90 kg — and one tap on Log
+        // would write that down as a regression.
+        val reps = step.suggest(state.previous).reps
+        _uiState.update {
+            it.copy(keptPreviousWeight = true, draft = it.draft?.copy(weight = weight, reps = reps))
+        }
     }
 
     /**
@@ -293,28 +342,7 @@ class SessionViewModel @Inject constructor(
      * of it.
      */
     fun onSelectStep(stepId: SessionStepId) {
-        val session = _uiState.value.session ?: return
-        val step = session.stepAt(stepId) ?: return
-
-        viewModelScope.launch {
-            val (previous, progression) = referenceFor(session, step as? SessionStep.Work)
-
-            val draft = when (step) {
-                is SessionStep.Work ->
-                    step.result?.toDraft() ?: step.suggest(previous).toDraft().bumped(progression, kept = false)
-
-                is SessionStep.Rest -> null
-            }
-            _uiState.update {
-                it.copy(
-                    selected = stepId,
-                    draft = draft,
-                    previous = previous,
-                    progression = progression,
-                    keptPreviousWeight = false,
-                )
-            }
-        }
+        selection.value = stepId
     }
 
     /**
@@ -331,7 +359,7 @@ class SessionViewModel @Inject constructor(
             sessions.logSet(step.id, draft.toResult(step.result?.completedAtUtcMillis ?: clock.millis()))
             // Selection is a detour; once the set is written the cursor takes
             // over again so the flow continues where the workout actually is.
-            _uiState.update { it.copy(selected = null) }
+            selection.value = null
         }
     }
 
@@ -348,7 +376,7 @@ class SessionViewModel @Inject constructor(
         val step = _uiState.value.current ?: return
         viewModelScope.launch {
             sessions.skip(step.id)
-            _uiState.update { it.copy(selected = null) }
+            selection.value = null
         }
     }
 
@@ -357,7 +385,7 @@ class SessionViewModel @Inject constructor(
         val step = _uiState.value.currentRest ?: return
         viewModelScope.launch {
             sessions.recordRest(step.id, seconds)
-            _uiState.update { it.copy(selected = null) }
+            selection.value = null
         }
     }
 
