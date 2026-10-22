@@ -15,6 +15,7 @@
 - Cyclomatic complexity < 10 per function
 - No code duplication
 - Clear, concise, intention-revealing names
+- Always Declarative code style (no imperative loops, no mutable state, no side effects in the middle of a function)
 - Use category-prefix at the data layer. Use event-first at the public application layer. Map at the boundary.
 
 ### Architecture & Design
