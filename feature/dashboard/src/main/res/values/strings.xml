@@ -128,6 +128,114 @@
     <string name="dashboard_records_caption">All time, not just this window.</string>
     <string name="dashboard_records_heaviest">%1$s kg × %2$d</string>
     <string name="dashboard_records_estimated">%1$s kg est.</string>
+    <!-- Strength over time (dashboard card) -->
+    <string name="dashboard_strength_title">Strength over time</string>
+    <string name="dashboard_strength_up">Your lifts are getting stronger: about %1$s a month.</string>
+    <string name="dashboard_strength_flat">No clear change across your lifts in this window.</string>
+    <string name="dashboard_strength_down">Your lifts are trending down in this window.</string>
+    <string name="dashboard_strength_too_early">A few more weeks of training and a trend will show here.</string>
+    <string name="dashboard_strength_open">See every lift</string>
+
+    <!-- Progress -->
+    <string name="progress_title">Progress</string>
+    <string name="progress_back">Back</string>
+    <!-- Short on purpose: five segments share a phone's width. The spoken form
+         is what a screen reader says, since "1M" aloud is "one em". -->
+    <string name="progress_range_1m">1M</string>
+    <string name="progress_range_3m">3M</string>
+    <string name="progress_range_6m">6M</string>
+    <string name="progress_range_1y">1Y</string>
+    <string name="progress_range_all">All</string>
+    <string name="progress_range_1m_spoken">Last month</string>
+    <string name="progress_range_3m_spoken">Last 3 months</string>
+    <string name="progress_range_6m_spoken">Last 6 months</string>
+    <string name="progress_range_1y_spoken">Last year</string>
+    <string name="progress_range_all_spoken">All time</string>
+    <string name="progress_group_all">All muscles</string>
+    <string name="progress_overall_all">All lifts</string>
+    <!-- %1$s is a muscle group: "All lifts · Legs", matching the unfiltered "All lifts". -->
+    <string name="progress_overall_group">All lifts · %1$s</string>
+    <string name="progress_overall_caption">Every lift counted equally, against where it stood at the start of this range. Press and drag the chart to read any week.</string>
+    <string name="progress_overall_one_week">One week logged so far. A second week starts the line.</string>
+    <string name="progress_overall_none">Nothing to chart in this range yet.</string>
+    <string name="progress_since">since %1$s</string>
+    <string name="progress_week_of">week of %1$s</string>
+    <!-- Spoken description of the overall chart: dates, change, verdict. -->
+    <string name="progress_overall_spoken">Overall strength from %1$s to %2$s: %3$s. %4$s.</string>
+    <!-- Chart legend: the solid line on the overall chart, and the dashed fitted line on every chart. -->
+    <string name="progress_legend_strength">Combined strength</string>
+    <string name="progress_legend_trend">Trend</string>
+    <!-- %1$s is a signed rate, e.g. "+1.4%" or "+2.5 kg". -->
+    <string name="progress_per_month">%1$s a month</string>
+    <string name="progress_direction_up">Going up</string>
+    <!-- "No clear change", never "stalled": inside the noise of a few sessions is
+         a different claim from not moving, and usually the true one. -->
+    <string name="progress_direction_flat">No clear change</string>
+    <string name="progress_direction_down">Going down</string>
+    <string name="progress_direction_too_early">Too early to tell</string>
+    <plurals name="progress_lifts_count">
+        <item quantity="one">%1$d lift</item>
+        <item quantity="other">%1$d lifts</item>
+    </plurals>
+    <plurals name="progress_sessions">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <string name="progress_sort_most_trained">Most trained</string>
+    <string name="progress_sort_fastest">Fastest gains</string>
+    <string name="progress_sort_slowest">Slowest gains</string>
+    <string name="progress_sort_recent">Recently trained</string>
+    <string name="progress_sort_name">Name</string>
+    <string name="progress_sort_spoken">Sort by: %1$s</string>
+    <string name="progress_search">Search lifts</string>
+    <string name="progress_search_clear">Clear search</string>
+    <string name="progress_open_lift">Open %1$s</string>
+    <string name="progress_no_lifts_headline">No lifts logged in this range</string>
+    <string name="progress_show_all_time">Show all time</string>
+    <string name="progress_no_match_headline">No lifts match these filters</string>
+    <string name="progress_clear_filters">Clear filters</string>
+
+    <!-- One lift -->
+    <string name="lift_metric_estimated_max">Estimated max</string>
+    <string name="lift_metric_heaviest">Heaviest set</string>
+    <string name="lift_metric_reps">Best reps</string>
+    <string name="lift_metric_volume">Volume</string>
+    <string name="lift_explain_estimated_max">The most you could lift for one rep, worked out from your weight, reps and reps in reserve. It rises when you add weight or reps, so it is the clearest single sign that progressive overload is working.</string>
+    <string name="lift_explain_heaviest">The heaviest working set each session. Flat stretches are normal: double progression adds reps first and weight second.</string>
+    <string name="lift_explain_reps">The most reps in a single working set each session.</string>
+    <string name="lift_explain_volume">Weight × reps across every working set. It rises when you add sets, reps or weight.</string>
+    <plurals name="lift_reps_value">
+        <item quantity="one">%1$d rep</item>
+        <item quantity="other">%1$d reps</item>
+    </plurals>
+    <string name="lift_volume_value">%1$s kg × reps</string>
+    <!-- %1$s is a signed change with its unit, %2$s a date: "+7.5 kg since Jul 22". -->
+    <string name="lift_change_since">%1$s since %2$s</string>
+    <!-- Spoken description of a lift's chart: metric, dates, first and last values, verdict. -->
+    <string name="lift_chart_spoken">%1$s from %2$s to %3$s: %4$s to %5$s. %6$s.</string>
+    <string name="lift_insight_up">Going up by about %1$s a month. Progressive overload is working: keep doing what you are doing.</string>
+    <!-- %1$s is this lift's own weight step, e.g. "2.5". -->
+    <string name="lift_insight_flat">No clear change across these sessions. To move it, add a rep to one set, or %1$s kg to the bar once every set reaches the top of its range.</string>
+    <string name="lift_insight_flat_no_load">No clear change across these sessions. To move it, add a rep to one set next time.</string>
+    <string name="lift_insight_down">Trending down. Before changing the plan, check sleep, recovery and whether rests are being cut short.</string>
+    <!-- No noun follows the count, so nothing here agrees with a plural. -->
+    <string name="lift_insight_too_early">Too early to call. A trend needs at least four sessions across two weeks; this range has %1$d.</string>
+    <string name="lift_summary_title">This range</string>
+    <string name="lift_summary_start">Started at</string>
+    <string name="lift_summary_best">Best</string>
+    <string name="lift_summary_sessions">Sessions</string>
+    <string name="lift_summary_rate">Rate</string>
+    <string name="lift_summary_rate_pending">Needs more sessions</string>
+    <string name="lift_log_title">Session by session</string>
+    <string name="lift_best_badge">Best</string>
+    <string name="lift_top_set">%1$s kg × %2$d</string>
+    <string name="lift_rir">%1$s RIR</string>
+    <plurals name="lift_working_sets">
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d sets</item>
+    </plurals>
+    <string name="lift_empty_headline">No sessions of this lift in this range</string>
+
     <string name="dashboard_error_headline">Could not read your training</string>
     <string name="dashboard_error_action">Pull down to try again</string>
 </resources>

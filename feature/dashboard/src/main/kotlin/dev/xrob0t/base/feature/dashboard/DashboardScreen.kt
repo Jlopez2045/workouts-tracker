@@ -38,6 +38,7 @@ import dev.xrob0t.base.feature.dashboard.component.MomentumCard
 import dev.xrob0t.base.feature.dashboard.component.MuscleCard
 import dev.xrob0t.base.feature.dashboard.component.ProgressionCard
 import dev.xrob0t.base.feature.dashboard.component.RecordsCard
+import dev.xrob0t.base.feature.dashboard.component.StrengthCard
 import dev.xrob0t.base.feature.dashboard.component.WeekCard
 
 /**
@@ -64,6 +65,8 @@ import dev.xrob0t.base.feature.dashboard.component.WeekCard
 fun DashboardScreen(
     onOpenNotes: (ExerciseId) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenProgress: () -> Unit,
+    onOpenLift: (ExerciseId) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
@@ -107,7 +110,13 @@ fun DashboardScreen(
                     modifier = Modifier.testTag("dashboard:empty"),
                 )
 
-                else -> DashboardCards(uiState, viewModel::onRangeChange, onOpenNotes)
+                else -> DashboardCards(
+                    uiState = uiState,
+                    onRangeChange = viewModel::onRangeChange,
+                    onOpenNotes = onOpenNotes,
+                    onOpenProgress = onOpenProgress,
+                    onOpenLift = onOpenLift,
+                )
             }
         }
     }
@@ -118,6 +127,8 @@ private fun DashboardCards(
     uiState: DashboardUiState,
     onRangeChange: (DashboardRange) -> Unit,
     onOpenNotes: (ExerciseId) -> Unit,
+    onOpenProgress: () -> Unit,
+    onOpenLift: (ExerciseId) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("dashboard:cards"),
@@ -141,9 +152,14 @@ private fun DashboardCards(
                     progress = uiState.headline,
                     notesFor = { uiState.notesFor(it.exercise.id) },
                     onOpenNotes = { onOpenNotes(it.exercise.id) },
+                    onOpenLift = { onOpenLift(it.exercise.id) },
                 )
             }
         }
+
+        // Right under momentum: that card says which lifts are moving, this one
+        // whether the whole thing is — and opens every lift's own chart.
+        item("strength") { StrengthCard(uiState.strength, uiState.strengthTrend, onOpenProgress) }
 
         uiState.execution?.takeIf { !it.isEmpty }?.let { execution ->
             item("execution") { ExecutionCard(execution) }

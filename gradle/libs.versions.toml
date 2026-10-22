@@ -34,6 +34,13 @@ playServicesAuth = "21.6.0"
 coroutines = "1.11.0"
 serializationJson = "1.11.0"
 
+# Charts
+# Vico: the one actively maintained chart library built for Compose itself
+# rather than wrapped around a View. Its press-to-scrub marker, Material
+# styling hooks and animated model updates are what the progress charts need,
+# and drawing those by hand on a Canvas is how a sparkline turns into a project.
+vico = "3.3.1"
+
 # Persistence
 room = "2.8.4"
 sqlite = "2.7.0"
@@ -79,6 +86,11 @@ androidx-navigation-compose = { group = "androidx.navigation", name = "navigatio
 # Version comes from the Compose BOM. material-icons-core only — `extended` is
 # a very large, frozen artifact and none of its icons are worth that weight.
 androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
+
+# --- Charts ---------------------------------------------------------------
+# `compose` without `compose-m3`: the charts take their colours from the app's
+# own palette explicitly, so the Material-theme bridge would be unused weight.
+vico-compose = { group = "com.patrykandpatrick.vico", name = "compose", version.ref = "vico" }
 
 # --- Persistence ----------------------------------------------------------
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }

@@ -20,15 +20,20 @@ import dev.xrob0t.base.core.model.PersonalRecord
 import dev.xrob0t.base.core.model.ProgressionReadiness
 import dev.xrob0t.base.core.model.TrainingHistory
 import dev.xrob0t.base.core.model.TrainingWindow
+import dev.xrob0t.base.core.model.Trend
+import dev.xrob0t.base.core.model.TrendPoint
 import dev.xrob0t.base.core.model.WeekSummary
 import dev.xrob0t.base.core.model.consistency
 import dev.xrob0t.base.core.model.effortIn
 import dev.xrob0t.base.core.model.executionIn
+import dev.xrob0t.base.core.model.liftTimelines
 import dev.xrob0t.base.core.model.muscleVolume
 import dev.xrob0t.base.core.model.progressIn
 import dev.xrob0t.base.core.model.readyToProgress
 import dev.xrob0t.base.core.model.recentRecords
+import dev.xrob0t.base.core.model.strengthIndex
 import dev.xrob0t.base.core.model.thisWeek
+import dev.xrob0t.base.core.model.trend
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -67,6 +72,9 @@ data class DashboardUiState(
     val records: List<PersonalRecord> = emptyList(),
     /** Lifts whose last performance topped the range — the only actionable list here. */
     val readyToProgress: List<ProgressionReadiness> = emptyList(),
+    /** Every lift in the window as one line, 1.0 where the window began. */
+    val strength: List<TrendPoint> = emptyList(),
+    val strengthTrend: Trend = Trend.NONE,
     val exerciseNames: Map<ExerciseId, String> = emptyMap(),
     /** How many notes mention each exercise, for the "you have written about this" link. */
     val noteCounts: Map<ExerciseId, Int> = emptyMap(),
@@ -142,6 +150,7 @@ class DashboardViewModel @Inject constructor(
         val now = clock.millis()
         val window = TrainingWindow.lastWeeks(range.weeks, now)
         val progress = progressIn(window)
+        val strength = liftTimelines(window, zone).strengthIndex()
 
         return DashboardUiState(
             week = thisWeek(now, zone),
@@ -152,6 +161,8 @@ class DashboardViewModel @Inject constructor(
             consistency = consistency(nowUtcMillis = now, zone = zone),
             records = recentRecords(RECENT_RECORDS),
             readyToProgress = readyToProgress(window),
+            strength = strength,
+            strengthTrend = strength.trend(),
             exerciseNames = namesById(),
             noteCounts = noteCounts,
             hasHistory = !isEmpty,

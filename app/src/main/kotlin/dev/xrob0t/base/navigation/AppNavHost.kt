@@ -30,6 +30,7 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
         modifier = modifier,
     ) {
         dashboardSection(
+            navController = navController,
             onOpenSettings = { navController.navigate(SettingsRoute) },
             onOpenNotes = { navController.navigate(NotesForExerciseRoute(it.value)) },
         )

@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +42,7 @@ internal fun MomentumCard(
     progress: List<ExerciseProgress>,
     notesFor: (ExerciseProgress) -> Int,
     onOpenNotes: (ExerciseProgress) -> Unit,
+    onOpenLift: (ExerciseProgress) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val plateaus = progress.count(ExerciseProgress::isPlateau)
@@ -55,13 +57,14 @@ internal fun MomentumCard(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            progress.forEach { MomentumRow(it, notesFor(it), { onOpenNotes(it) }) }
+            progress.forEach { MomentumRow(it, notesFor(it), { onOpenNotes(it) }, { onOpenLift(it) }) }
         }
     }
 }
 
+/** The whole row opens the lift's own chart: a sparkline this small is a promise of a bigger one. */
 @Composable
-private fun MomentumRow(progress: ExerciseProgress, notes: Int, onOpenNotes: () -> Unit) {
+private fun MomentumRow(progress: ExerciseProgress, notes: Int, onOpenNotes: () -> Unit, onOpenLift: () -> Unit) {
     val accents = LocalTrainingAccents.current
     val colour = when {
         progress.isPlateau -> accents.over
@@ -70,7 +73,13 @@ private fun MomentumRow(progress: ExerciseProgress, notes: Int, onOpenNotes: () 
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                onClickLabel = stringResource(R.string.progress_open_lift, progress.exercise.name),
+                onClick = onOpenLift,
+            )
+            .testTag("dashboard:momentum:${progress.exercise.id.value}"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

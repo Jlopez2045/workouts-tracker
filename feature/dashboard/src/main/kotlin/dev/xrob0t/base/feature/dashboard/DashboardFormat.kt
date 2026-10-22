@@ -1,7 +1,10 @@
 package dev.xrob0t.base.feature.dashboard
 
+import android.text.format.DateFormat
 import dev.xrob0t.base.core.model.Grams
 import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -18,6 +21,9 @@ import kotlin.math.roundToInt
  * The label beside it says so.
  */
 internal fun Long.asTonnage(): String = whole.format(this / Grams.GRAMS_PER_KG)
+
+/** A whole number, grouped: `4820.4` → `"4,820"`. */
+internal fun Double.asWhole(): String = whole.format(this)
 
 /** A fraction as a whole percent: `0.834` → `"83%"`. */
 internal fun Double.asPercent(): String = "${(this * PERCENT).roundToInt()}%"
@@ -38,6 +44,23 @@ internal fun Double.asChange(): String {
         percent == 0 -> "≈0%"
         this > 0 -> "+$percent%"
         else -> "$percent%"
+    }
+}
+
+/**
+ * A change to a tenth of a percent, by the same sign rules as [asChange].
+ *
+ * For monthly rates, which are small by nature: a lifter gaining 1.4% a month is
+ * doing well, and whole percents would round them and a stalled lifter to the
+ * same "+1%".
+ */
+internal fun Double.asFineChange(): String {
+    val tenths = (this * PERCENT * TENTHS).roundToInt()
+    val magnitude = decimal.format(abs(this) * PERCENT)
+    return when {
+        tenths == 0 -> "≈0%"
+        this > 0 -> "+$magnitude%"
+        else -> "-$magnitude%"
     }
 }
 
@@ -72,5 +95,33 @@ private fun formatter(fractionDigits: Int): NumberFormat {
     }
 }
 
+/** "Mar 4", in the device's own order and language. */
+internal fun LocalDate.dayMonth(): String = format(dates(DAY_MONTH))
+
+/** "Mar 2026" — for an axis long enough that the day is noise. */
+internal fun LocalDate.monthYear(): String = format(dates(MONTH_YEAR))
+
+/** "Mar 4, 2026" — for a date that may not be this year. */
+internal fun LocalDate.dayMonthYear(): String = format(dates(DAY_MONTH_YEAR))
+
+/**
+ * A skeleton rather than a pattern: "MMMd" is "Mar 4" in English and "4 mars"
+ * in French, and a hardcoded "MMM d" gets most of the world's order wrong.
+ * Memoised for the reason [formatter] is — and because a chart axis asks for a
+ * date on every frame it animates.
+ */
+private fun dates(skeleton: String): DateTimeFormatter {
+    val locale = Locale.getDefault()
+    return dateCache.getOrPut(locale to skeleton) {
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+    }
+}
+
+private val dateCache = mutableMapOf<Pair<Locale, String>, DateTimeFormatter>()
+
+private const val DAY_MONTH = "MMMd"
+private const val MONTH_YEAR = "MMMyyyy"
+private const val DAY_MONTH_YEAR = "yMMMd"
 private const val PERCENT = 100
 private const val TRIM_BELOW = 0.05
+private const val TENTHS = 10
