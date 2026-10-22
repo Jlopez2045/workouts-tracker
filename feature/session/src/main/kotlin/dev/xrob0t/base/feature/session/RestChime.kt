@@ -13,12 +13,14 @@ import androidx.compose.ui.platform.LocalContext
 /**
  * The sound a rest makes when it reaches its planned length.
  *
- * The device's own notification tone rather than a bundled asset: it is already
- * a sound the user recognises, already at a volume they chose, and it follows
- * silent mode without this code knowing anything about them.
+ * One of the device's own tones rather than a bundled asset: it is already a
+ * sound the user recognises, and it costs the APK nothing.
  *
  * Routed through the **alarm** attributes so it is audible over music — a rest
- * cue you cannot hear under your headphones is not a cue.
+ * cue you cannot hear under your headphones is not a cue. That also means it
+ * plays at the alarm volume and, like any alarm, is not silenced by the ringer
+ * switch; a rest that ends silently because the phone is on vibrate would be
+ * the bug, not the courtesy.
  *
  * Played through [MediaPlayer] rather than `RingtoneManager.getRingtone`. A
  * `Ringtone` has to be held for the whole of its playback or it stops when the
@@ -39,8 +41,11 @@ internal fun rememberRestChime(): () -> Unit {
     return player::play
 }
 
-private class RestChimePlayer(private val context: Context) {
+internal class RestChimePlayer(private val context: Context) {
     private var player: MediaPlayer? = null
+
+    /** Whether a cue is audible right now. */
+    val isSounding: Boolean get() = runCatching { player?.isPlaying }.getOrNull() == true
 
     /**
      * A missing tone must never take down a workout: the timer is the feature,
@@ -48,10 +53,28 @@ private class RestChimePlayer(private val context: Context) {
      * arriving mid-playback restarts cleanly rather than being dropped.
      */
     fun play() {
-        runCatching {
-            val uri = defaultCueUri() ?: return
-            release()
-            player = MediaPlayer().apply {
+        release()
+        player = CUE_TYPES.firstNotNullOfOrNull(::playing)
+    }
+
+    fun release() {
+        runCatching { player?.release() }
+        player = null
+    }
+
+    /**
+     * Starts one tone type, or gives back null so the next is tried.
+     *
+     * Falling through on *playback* failure and not merely on a missing setting
+     * is the point: a tone can be set to a file that has since been deleted, and
+     * only opening it says so.
+     */
+    private fun playing(type: Int): MediaPlayer? {
+        val uri = actualCueUri(type) ?: return null
+        val candidate = MediaPlayer()
+
+        return runCatching {
+            candidate.apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -67,21 +90,26 @@ private class RestChimePlayer(private val context: Context) {
                 prepare()
                 start()
             }
+        }.getOrElse {
+            runCatching { candidate.release() }
+            null
         }
     }
 
-    fun release() {
-        runCatching { player?.release() }
-        player = null
-    }
-
     /**
-     * Falls through the tone types rather than trusting one: a device with no
-     * default notification sound is common, and a silent cue reads as a bug.
+     * The tone the device actually has for this type, or null when it has none.
+     *
+     * Deliberately not `RingtoneManager.getDefaultUri`, which answers with a
+     * constant `content://settings/...` pointer for every type and so is never
+     * null — it cannot say "this device has no notification sound", it can only
+     * hand back a URI that then fails to open. Silencing notifications is an
+     * ordinary thing to do, and it used to silence the rest timer for good.
      */
-    private fun defaultCueUri(): Uri? = CUE_TYPES.firstNotNullOfOrNull(RingtoneManager::getDefaultUri)
+    private fun actualCueUri(type: Int): Uri? =
+        runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, type) }.getOrNull()
 
     private companion object {
+        /** Notification first because it is the tone a cue should sound like; the rest are safety nets. */
         val CUE_TYPES = listOf(
             RingtoneManager.TYPE_NOTIFICATION,
             RingtoneManager.TYPE_ALARM,

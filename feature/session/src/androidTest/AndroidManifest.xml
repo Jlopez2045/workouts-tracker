@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      The instrumented tests run in their own application, which is not the app
+      — so it never runs `MainApplication`, and the only thing that starts Sentry
+      here is the SDK's own auto-init provider. Started that way it has no DSN,
+      no consent check and nothing to report to, and it takes the test process
+      down with it on the first line of `ContentProvider.onCreate`.
+
+      Off, for the same reason and in the same words as `:app`'s manifest: this
+      app starts Sentry deliberately or not at all.
+    -->
+    <application>
+        <meta-data
+            android:name="io.sentry.auto-init"
+            android:value="false" />
+    </application>
+
+</manifest>
