@@ -7,6 +7,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import dev.xrob0t.base.core.database.entity.ExerciseEntity
 import dev.xrob0t.base.core.database.entity.ExerciseMuscleEntity
+import dev.xrob0t.base.core.database.entity.ExerciseSetupRevisionEntity
 import dev.xrob0t.base.core.database.entity.ExerciseWithMuscles
 import kotlinx.coroutines.flow.Flow
 
@@ -54,16 +55,37 @@ interface ExerciseDao {
     @Query("UPDATE exercises SET is_archived = :archived, updated_at_utc_millis = :nowUtcMillis WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean, nowUtcMillis: Long): Int
 
+    /** One exercise's standard revisions, newest first. */
+    @Query(
+        """
+        SELECT * FROM exercise_setup_revisions
+        WHERE exercise_id = :exerciseId
+        ORDER BY recorded_at_utc_millis DESC, id DESC
+        """,
+    )
+    fun observeSetupRevisions(exerciseId: Long): Flow<List<ExerciseSetupRevisionEntity>>
+
     /**
-     * Inserts or updates an exercise and replaces its muscle rows atomically.
+     * Inserts or updates an exercise, replaces its muscle rows, and appends a revision when its standard
+     * changed — atomically.
      *
-     * Muscles are deleted and re-inserted rather than diffed: the set is tiny,
-     * and "replace wholesale" has no partial-update failure mode to reason about.
+     * Muscles are deleted and re-inserted rather than diffed: the set is tiny, and "replace wholesale" has
+     * no partial-update failure mode. The standard is compared inside the transaction because two racing
+     * saves compared outside it could both miss the change they overwrite.
      *
      * @return the row id, which for an insert is the newly generated one.
      */
     @Transaction
-    suspend fun upsertWithMuscles(exercise: ExerciseEntity, muscles: (Long) -> List<ExerciseMuscleEntity>): Long {
+    suspend fun upsertWithMuscles(
+        exercise: ExerciseEntity,
+        muscles: (Long) -> List<ExerciseMuscleEntity>,
+        reason: String = "",
+    ): Long {
+        // A new row compares against empty lines, so an exercise saved without a standard logs nothing.
+        val previous = if (exercise.id == 0L) null else findById(exercise.id)?.exercise
+        val isStandardChanged =
+            exercise.setup != previous?.setup.orEmpty() || exercise.tempo != previous?.tempo.orEmpty()
+
         val id =
             if (exercise.id == 0L) {
                 insert(exercise)
@@ -73,8 +95,25 @@ interface ExerciseDao {
             }
         deleteMusclesFor(id)
         insertMuscles(muscles(id))
+
+        if (isStandardChanged) {
+            insertSetupRevision(
+                ExerciseSetupRevisionEntity(
+                    exerciseId = id,
+                    setup = exercise.setup,
+                    tempo = exercise.tempo,
+                    reason = reason,
+                    // The row's own stamp, so the log and the exercise agree on when.
+                    recordedAtUtcMillis = exercise.updatedAtUtcMillis,
+                ),
+            )
+        }
         return id
     }
+
+    /** Append-only: there is deliberately no update or delete for revisions. */
+    @Insert
+    suspend fun insertSetupRevision(revision: ExerciseSetupRevisionEntity)
 
     @Insert
     suspend fun insert(exercise: ExerciseEntity): Long

@@ -4,6 +4,7 @@ import dev.xrob0t.base.core.model.DataResult
 import dev.xrob0t.base.core.model.Exercise
 import dev.xrob0t.base.core.model.ExerciseDraft
 import dev.xrob0t.base.core.model.ExerciseId
+import dev.xrob0t.base.core.model.StandardRevision
 import kotlinx.coroutines.flow.Flow
 
 /** A root exercise together with the variants hanging off it. */
@@ -25,6 +26,9 @@ interface ExerciseRepository {
     fun observeCatalogue(includeArchived: Boolean = false): Flow<DataResult<List<ExerciseTree>>>
 
     fun observeExercise(id: ExerciseId): Flow<DataResult<Exercise>>
+
+    /** Changes to the exercise's standard, newest first; separate so the catalogue never loads the log. */
+    fun observeStandardHistory(id: ExerciseId): Flow<DataResult<List<StandardRevision>>>
 
     /**
      * Validates [draft] and inserts or updates it.

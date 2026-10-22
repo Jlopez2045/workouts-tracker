@@ -33,6 +33,12 @@ private fun DataError.Validation.messageRes(): Int = when (field) {
 
     DataError.Validation.Field.PARENT -> R.string.error_parent_not_root
 
+    DataError.Validation.Field.SETUP -> R.string.error_setup_invalid
+
+    DataError.Validation.Field.TEMPO -> R.string.error_tempo_invalid
+
+    DataError.Validation.Field.REASON -> R.string.error_standard_reason_too_long
+
     // Routine fields. The exercise form cannot produce them, but `Field` is
     // shared across features, so they are handled rather than left to an `else`
     // that would also swallow genuinely new exercise fields.

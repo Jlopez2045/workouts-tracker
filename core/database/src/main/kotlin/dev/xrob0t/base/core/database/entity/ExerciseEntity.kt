@@ -37,6 +37,16 @@ data class ExerciseEntity(
     val parentId: Long? = null,
     val name: String,
     val notes: String = "",
+    /**
+     * Canonical setup notation, empty for none. One text column rather than a row per slot: the question
+     * worth querying is *when* it changed, which `exercise_setup_revisions` answers.
+     * SQL defaults mirror the migrations' `ADD COLUMN` so Room's schema check agrees.
+     */
+    @ColumnInfo(defaultValue = "''")
+    val setup: String = "",
+    /** Canonical tempo notation, empty for none. */
+    @ColumnInfo(defaultValue = "''")
+    val tempo: String = "",
     /** Null means "use the app default" — see `Exercise.weightStep`. */
     @ColumnInfo(name = "weight_step_grams")
     val weightStepGrams: Long? = null,

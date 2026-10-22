@@ -12,6 +12,7 @@ import dev.xrob0t.base.core.model.DataError
 import dev.xrob0t.base.core.model.DataResult
 import dev.xrob0t.base.core.model.Exercise
 import dev.xrob0t.base.core.model.ExerciseId
+import dev.xrob0t.base.core.model.ExerciseStandard
 import dev.xrob0t.base.core.model.Grams
 import dev.xrob0t.base.core.model.ProgressionReadiness
 import dev.xrob0t.base.core.model.SessionId
@@ -165,6 +166,13 @@ data class SessionUiState(
      */
     fun weightStepFor(id: ExerciseId): Long = pickerExercises.firstOrNull { it.id == id }?.effectiveWeightStep?.value
         ?: Exercise.DEFAULT_WEIGHT_STEP.value
+
+    /**
+     * Read live rather than snapshotted like the prescription: a standard is a standing instruction,
+     * and changing it is meant to change the next workout.
+     */
+    fun standardFor(id: ExerciseId): ExerciseStandard =
+        pickerExercises.firstOrNull { it.id == id }?.standard ?: ExerciseStandard.NONE
 }
 
 private fun WorkoutSession.stepAt(id: SessionStepId?): SessionStep? =

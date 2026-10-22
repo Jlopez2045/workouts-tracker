@@ -12,6 +12,7 @@ import dev.xrob0t.base.core.database.dao.SessionDao
 import dev.xrob0t.base.core.database.entity.EffortKind
 import dev.xrob0t.base.core.database.entity.ExerciseEntity
 import dev.xrob0t.base.core.database.entity.ExerciseMuscleEntity
+import dev.xrob0t.base.core.database.entity.ExerciseSetupRevisionEntity
 import dev.xrob0t.base.core.database.entity.LoadKind
 import dev.xrob0t.base.core.database.entity.NoteEntity
 import dev.xrob0t.base.core.database.entity.NoteExerciseEntity
@@ -65,6 +66,7 @@ object RoutineConverters {
     entities = [
         ExerciseEntity::class,
         ExerciseMuscleEntity::class,
+        ExerciseSetupRevisionEntity::class,
         RoutineEntity::class,
         RoutineBlockEntity::class,
         RoutineStepEntity::class,
@@ -74,7 +76,7 @@ object RoutineConverters {
         NoteTagEntity::class,
         NoteExerciseEntity::class,
     ],
-    version = 10,
+    version = 12,
     exportSchema = true,
 )
 @TypeConverters(ExerciseConverters::class, RoutineConverters::class)

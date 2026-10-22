@@ -34,4 +34,16 @@
     <string name="muscle_rectus_abdominis">Rectus abdominis</string>
     <string name="muscle_obliques">Obliques</string>
     <string name="muscle_transverse_abdominis">Transverse abdominis</string>
+    <!-- Setup slots and tempo phases, spelled out. Shared: the catalogue writes them, the session reads them. -->
+    <string name="setup_slot_seat">Seat</string>
+    <string name="setup_slot_pad">Pad</string>
+    <string name="setup_slot_handle">Handle</string>
+    <string name="setup_slot_range">Range</string>
+    <string name="setup_slot_foot">Foot</string>
+    <!-- \u00A0 keeps a phase and its seconds on one line when a tooltip wraps. -->
+    <string name="tempo_phase_lower">Lower\u00A0%1$s</string>
+    <string name="tempo_phase_pause">pause\u00A0%1$s</string>
+    <string name="tempo_phase_lift">lift\u00A0%1$s</string>
+    <string name="tempo_seconds">%1$ds</string>
+    <string name="tempo_explosive">explosive</string>
 </resources>

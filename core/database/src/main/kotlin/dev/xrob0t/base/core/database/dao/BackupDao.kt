@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import dev.xrob0t.base.core.database.entity.ExerciseEntity
 import dev.xrob0t.base.core.database.entity.ExerciseMuscleEntity
+import dev.xrob0t.base.core.database.entity.ExerciseSetupRevisionEntity
 import dev.xrob0t.base.core.database.entity.NoteEntity
 import dev.xrob0t.base.core.database.entity.NoteExerciseEntity
 import dev.xrob0t.base.core.database.entity.NoteTagEntity
@@ -23,7 +24,7 @@ import dev.xrob0t.base.core.database.entity.WorkoutSessionEntity
  * types do not carry. The other DAOs stay the only way the *app* touches data.
  */
 @Dao
-// One read, one insert and one delete per table, and there are ten tables. The
+// One read, one insert and one delete per table, and there are eleven tables. The
 // count is the schema's, not a design's: splitting it would put the halves of a
 // restore in two DAOs and so in two transactions, which is the one thing this
 // must never be.
@@ -34,6 +35,9 @@ interface BackupDao {
 
     @Query("SELECT * FROM exercise_muscles ORDER BY exercise_id")
     suspend fun allExerciseMuscles(): List<ExerciseMuscleEntity>
+
+    @Query("SELECT * FROM exercise_setup_revisions ORDER BY exercise_id, recorded_at_utc_millis, id")
+    suspend fun allSetupRevisions(): List<ExerciseSetupRevisionEntity>
 
     @Query("SELECT * FROM routines ORDER BY id")
     suspend fun allRoutines(): List<RoutineEntity>
@@ -62,7 +66,7 @@ interface BackupDao {
     /**
      * Every table, read inside one transaction.
      *
-     * Ten separate reads could otherwise straddle a workout being finished, and
+     * Separate reads could otherwise straddle a workout being finished, and
      * a backup that holds a session without its sets is a backup that restores
      * into something that never happened.
      */
@@ -70,6 +74,7 @@ interface BackupDao {
     suspend fun readAll() = BackupTables(
         exercises = allExercises(),
         muscles = allExerciseMuscles(),
+        setupRevisions = allSetupRevisions(),
         routines = allRoutines(),
         blocks = allBlocks(),
         steps = allSteps(),
@@ -101,6 +106,7 @@ interface BackupDao {
 
         insertExercises(rows.exercises)
         insertExerciseMuscles(rows.muscles)
+        insertSetupRevisions(rows.setupRevisions)
         insertRoutines(rows.routines)
         insertBlocks(rows.blocks)
         insertSteps(rows.steps)
@@ -124,6 +130,9 @@ interface BackupDao {
 
     @Insert
     suspend fun insertExerciseMuscles(rows: List<ExerciseMuscleEntity>)
+
+    @Insert
+    suspend fun insertSetupRevisions(rows: List<ExerciseSetupRevisionEntity>)
 
     @Insert
     suspend fun insertRoutines(rows: List<RoutineEntity>)
@@ -161,12 +170,14 @@ interface BackupDao {
 /**
  * Every table a restore writes, in one parameter.
  *
- * Ten lists is past the point where a parameter list is readable, and past the
- * point where passing them in the wrong order would still be a compile error.
+ * Eleven lists is past the point where a parameter list is readable, and past
+ * the point where passing them in the wrong order would still be a compile
+ * error.
  */
 data class BackupTables(
     val exercises: List<ExerciseEntity>,
     val muscles: List<ExerciseMuscleEntity>,
+    val setupRevisions: List<ExerciseSetupRevisionEntity>,
     val routines: List<RoutineEntity>,
     val blocks: List<RoutineBlockEntity>,
     val steps: List<RoutineStepEntity>,

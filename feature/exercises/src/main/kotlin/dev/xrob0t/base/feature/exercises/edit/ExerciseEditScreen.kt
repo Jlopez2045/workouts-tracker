@@ -35,8 +35,10 @@ import dev.xrob0t.base.core.designsystem.theme.ThemePreviews
 import dev.xrob0t.base.core.model.DataError
 import dev.xrob0t.base.core.model.Exercise
 import dev.xrob0t.base.core.model.ExerciseDraft
+import dev.xrob0t.base.core.model.ExerciseStandard
 import dev.xrob0t.base.core.model.Muscle
 import dev.xrob0t.base.core.model.MuscleRole
+import dev.xrob0t.base.core.model.StandardRevision
 import dev.xrob0t.base.feature.exercises.R
 import dev.xrob0t.base.feature.exercises.messageRes
 
@@ -59,6 +61,11 @@ internal fun ExerciseEditScreen(
         uiState = uiState,
         onNameChange = viewModel::onNameChange,
         onNotesChange = viewModel::onNotesChange,
+        standardActions = StandardActions(
+            onSetupChange = viewModel::onSetupChange,
+            onTempoChange = viewModel::onTempoChange,
+            onReasonChange = viewModel::onStandardReasonChange,
+        ),
         onWeightStepChange = viewModel::onWeightStepChange,
         onMuscleToggle = viewModel::onMuscleToggle,
         onSave = viewModel::onSave,
@@ -73,6 +80,7 @@ internal fun ExerciseEditContent(
     uiState: ExerciseEditUiState,
     onNameChange: (String) -> Unit,
     onNotesChange: (String) -> Unit,
+    standardActions: StandardActions,
     onWeightStepChange: (String) -> Unit,
     onMuscleToggle: (Muscle, MuscleRole) -> Unit,
     onSave: () -> Unit,
@@ -108,6 +116,7 @@ internal fun ExerciseEditContent(
             MuscleSections(uiState, onMuscleToggle)
             NotesField(uiState, onNotesChange)
 
+            StandardSection(uiState, standardActions)
             WeightStepField(uiState, onWeightStepChange)
             SaveButton(uiState, onSave)
         }
@@ -195,6 +204,9 @@ private fun NameField(uiState: ExerciseEditUiState, onNameChange: (String) -> Un
     )
 }
 
+/** Fixed, so the preview never renders a moving date. */
+private const val PREVIEW_RECORDED_AT = 1_757_000_000_000L
+
 private class EditStateProvider : PreviewParameterProvider<ExerciseEditUiState> {
     override val values =
         sequenceOf(
@@ -209,6 +221,25 @@ private class EditStateProvider : PreviewParameterProvider<ExerciseEditUiState> 
                 isNew = false,
                 error = DataError.Conflict,
             ),
+            ExerciseEditUiState(
+                draft =
+                ExerciseDraft(
+                    name = "Cybex Chest Press",
+                    primaryMuscles = setOf(Muscle.MID_CHEST),
+                    setup = "S:4 H:2",
+                    tempo = "3-1-1-0",
+                    standardChangeReason = "shoulder, shorter stretch",
+                ),
+                isNew = false,
+                storedStandard = ExerciseStandard.fromStorage(setup = "S:3 H:2", tempo = "2-0-1-0"),
+                standardHistory = listOf(
+                    StandardRevision(
+                        standard = ExerciseStandard.fromStorage(setup = "S:3 H:2", tempo = "2-0-1-0"),
+                        reason = "first measured",
+                        recordedAtUtcMillis = PREVIEW_RECORDED_AT,
+                    ),
+                ),
+            ),
         )
 }
 
@@ -220,6 +251,7 @@ private fun ExerciseEditContentPreview(@PreviewParameter(EditStateProvider::clas
             uiState = uiState,
             onNameChange = {},
             onNotesChange = {},
+            standardActions = StandardActions(onSetupChange = {}, onTempoChange = {}, onReasonChange = {}),
             onWeightStepChange = {},
             onMuscleToggle = { _, _ -> },
             onSave = {},

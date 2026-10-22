@@ -4,6 +4,7 @@ import dev.xrob0t.base.core.database.dao.BackupTables
 import dev.xrob0t.base.core.database.entity.EffortKind
 import dev.xrob0t.base.core.database.entity.ExerciseEntity
 import dev.xrob0t.base.core.database.entity.ExerciseMuscleEntity
+import dev.xrob0t.base.core.database.entity.ExerciseSetupRevisionEntity
 import dev.xrob0t.base.core.database.entity.LoadKind
 import dev.xrob0t.base.core.database.entity.NoteEntity
 import dev.xrob0t.base.core.database.entity.NoteExerciseEntity
@@ -14,6 +15,7 @@ import dev.xrob0t.base.core.database.entity.RoutineStepEntity
 import dev.xrob0t.base.core.database.entity.SessionStepEntity
 import dev.xrob0t.base.core.database.entity.StepKind
 import dev.xrob0t.base.core.database.entity.WorkoutSessionEntity
+import dev.xrob0t.base.core.model.ExerciseStandard
 import dev.xrob0t.base.core.model.Muscle
 import dev.xrob0t.base.core.model.MuscleRole
 import dev.xrob0t.base.core.model.WorkSetType
@@ -61,6 +63,7 @@ class BackupFormatException(message: String, cause: Throwable? = null) : Excepti
 
 internal fun buildBackupFile(exportedAtUtcMillis: Long, rows: BackupTables): BackupFile {
     val musclesByExercise = rows.muscles.groupBy(ExerciseMuscleEntity::exerciseId)
+    val revisionsByExercise = rows.setupRevisions.groupBy(ExerciseSetupRevisionEntity::exerciseId)
     val stepsByBlock = rows.steps.groupBy(RoutineStepEntity::blockId)
     val blocksByRoutine = rows.blocks.groupBy(RoutineBlockEntity::routineId)
     val stepsBySession = rows.sessionSteps.groupBy(SessionStepEntity::sessionId)
@@ -69,7 +72,9 @@ internal fun buildBackupFile(exportedAtUtcMillis: Long, rows: BackupTables): Bac
 
     return BackupFile(
         exportedAtUtcMillis = exportedAtUtcMillis,
-        exercises = rows.exercises.map { it.toBackup(musclesByExercise[it.id].orEmpty()) },
+        exercises = rows.exercises.map {
+            it.toBackup(musclesByExercise[it.id].orEmpty(), revisionsByExercise[it.id].orEmpty())
+        },
         routines = rows.routines.map { routine ->
             routine.toBackup(
                 blocksByRoutine[routine.id].orEmpty().sortedBy(RoutineBlockEntity::position).map { block ->
@@ -114,6 +119,7 @@ internal fun BackupFile.toRows(): BackupTables {
     return BackupTables(
         exercises = exercises.map(BackupExercise::toEntity),
         muscles = exercises.flatMap(BackupExercise::toMuscleEntities),
+        setupRevisions = exercises.flatMap(BackupExercise::toSetupRevisionEntities),
         routines = routines.map(BackupRoutine::toEntity),
         blocks = routines.flatMap { routine -> routine.blocks.map { it.toEntity(routine.id) } },
         steps = routines.flatMap { routine ->
@@ -138,17 +144,31 @@ internal fun BackupFile.toRows(): BackupTables {
     )
 }
 
-private fun ExerciseEntity.toBackup(muscles: List<ExerciseMuscleEntity>) = BackupExercise(
+private fun ExerciseEntity.toBackup(
+    muscles: List<ExerciseMuscleEntity>,
+    revisions: List<ExerciseSetupRevisionEntity>,
+) = BackupExercise(
     id = id,
     parentId = parentId,
     name = name,
     notes = notes,
     isArchived = isArchived,
     weightStepGrams = weightStepGrams,
+    setup = setup,
+    tempo = tempo,
+    setupHistory = revisions.sortedBy(ExerciseSetupRevisionEntity::recordedAtUtcMillis).map { it.toBackup() },
     primary = muscles.filter { it.role == MuscleRole.PRIMARY }.map { it.muscle.name },
     secondary = muscles.filter { it.role == MuscleRole.SECONDARY }.map { it.muscle.name },
     createdAtUtcMillis = createdAtUtcMillis,
     updatedAtUtcMillis = updatedAtUtcMillis,
+)
+
+private fun ExerciseSetupRevisionEntity.toBackup() = BackupSetupRevision(
+    id = id,
+    setup = setup,
+    tempo = tempo,
+    reason = reason,
+    recordedAtUtcMillis = recordedAtUtcMillis,
 )
 
 private fun RoutineEntity.toBackup(blocks: List<BackupBlock>) = BackupRoutine(
@@ -189,16 +209,38 @@ private fun RoutineStepEntity.toBackup() = BackupStep(
     restSeconds = restSeconds,
 )
 
-private fun BackupExercise.toEntity() = ExerciseEntity(
-    id = id,
-    parentId = parentId,
-    name = name,
-    notes = notes,
-    weightStepGrams = weightStepGrams,
-    isArchived = isArchived,
-    createdAtUtcMillis = createdAtUtcMillis,
-    updatedAtUtcMillis = updatedAtUtcMillis,
-)
+private fun BackupExercise.toEntity(): ExerciseEntity {
+    val standard = standardOf(setup, tempo)
+    return ExerciseEntity(
+        id = id,
+        parentId = parentId,
+        name = name,
+        notes = notes,
+        setup = standard.setup.notation(),
+        tempo = standard.tempo?.notation().orEmpty(),
+        weightStepGrams = weightStepGrams,
+        isArchived = isArchived,
+        createdAtUtcMillis = createdAtUtcMillis,
+        updatedAtUtcMillis = updatedAtUtcMillis,
+    )
+}
+
+private fun BackupExercise.toSetupRevisionEntities(): List<ExerciseSetupRevisionEntity> = setupHistory.map {
+    val standard = standardOf(it.setup, it.tempo)
+    ExerciseSetupRevisionEntity(
+        id = it.id,
+        exerciseId = id,
+        setup = standard.setup.notation(),
+        tempo = standard.tempo?.notation().orEmpty(),
+        reason = it.reason,
+        recordedAtUtcMillis = it.recordedAtUtcMillis,
+    )
+}
+
+/** Held to the editor's grammar: a hand-edited file must not store a line the app cannot read. */
+private fun BackupExercise.standardOf(setup: String, tempo: String): ExerciseStandard =
+    ExerciseStandard.parse(setup, tempo)
+        ?: throw BackupFormatException("Exercise \"$name\" has an unreadable setup or tempo")
 
 private fun BackupExercise.toMuscleEntities(): List<ExerciseMuscleEntity> =
     primary.map { ExerciseMuscleEntity(id, it.toMuscle(), MuscleRole.PRIMARY) } +

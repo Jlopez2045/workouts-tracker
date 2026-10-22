@@ -34,6 +34,8 @@ internal constructor(
     val primaryMuscles: Set<Muscle>,
     val secondaryMuscles: Set<Muscle>,
     val notes: String,
+    /** On the exercise, not the set: it is a standing instruction, and one logged per set would be drift. */
+    val standard: ExerciseStandard,
     val isArchived: Boolean,
     /**
      * How much one tap of the weight stepper moves, or null to use
@@ -87,6 +89,7 @@ internal constructor(
             notes: String,
             isArchived: Boolean,
             weightStep: Grams? = null,
+            standard: ExerciseStandard = ExerciseStandard.NONE,
         ): Exercise = Exercise(
             id = id,
             parentId = parentId,
@@ -94,6 +97,7 @@ internal constructor(
             primaryMuscles = primaryMuscles,
             secondaryMuscles = secondaryMuscles,
             notes = notes,
+            standard = standard,
             isArchived = isArchived,
             weightStep = weightStep,
         )
@@ -112,6 +116,12 @@ data class ExerciseDraft(
     val primaryMuscles: Set<Muscle> = emptySet(),
     val secondaryMuscles: Set<Muscle> = emptySet(),
     val notes: String = "",
+    /** As typed, e.g. `S:3 H:2`. */
+    val setup: String = "",
+    /** As typed, e.g. `3110`; blank for none. */
+    val tempo: String = "",
+    /** Belongs to the change, not the exercise, so it goes to the [StandardRevision] rather than [Exercise]. */
+    val standardChangeReason: String = "",
     val isArchived: Boolean = false,
     val weightStep: Grams? = null,
 ) {
@@ -141,6 +151,8 @@ data class ExerciseDraft(
                 primaryMuscles = primaryMuscles,
                 secondaryMuscles = secondaryMuscles,
                 notes = notes.trim(),
+                // localError() above has already rejected an unreadable standard.
+                standard = checkNotNull(ExerciseStandard.parse(setup, tempo)),
                 isArchived = isArchived,
                 weightStep = weightStep,
             ),
@@ -174,6 +186,16 @@ data class ExerciseDraft(
 
             trimmedName.length > Exercise.NAME_MAX_LENGTH ->
                 violation(DataError.Validation.Field.NAME, DataError.Validation.Reason.TOO_LONG)
+
+            // Refused rather than kept as free text: a line the app cannot read cannot be compared.
+            MachineSetup.parse(setup) == null ->
+                violation(DataError.Validation.Field.SETUP, DataError.Validation.Reason.INVALID)
+
+            !ExerciseStandard.isTempoReadable(tempo) ->
+                violation(DataError.Validation.Field.TEMPO, DataError.Validation.Reason.INVALID)
+
+            standardChangeReason.trim().length > StandardRevision.REASON_MAX_LENGTH ->
+                violation(DataError.Validation.Field.REASON, DataError.Validation.Reason.TOO_LONG)
 
             primaryMuscles.isEmpty() ->
                 violation(
@@ -209,6 +231,8 @@ data class ExerciseDraft(
             primaryMuscles = exercise.primaryMuscles,
             secondaryMuscles = exercise.secondaryMuscles,
             notes = exercise.notes,
+            setup = exercise.standard.setup.notation(),
+            tempo = exercise.standard.tempo?.notation().orEmpty(),
             isArchived = exercise.isArchived,
             weightStep = exercise.weightStep,
         )

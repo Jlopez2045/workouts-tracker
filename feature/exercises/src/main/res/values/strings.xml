@@ -30,6 +30,14 @@
     <string name="edit_weight_step">Weight step (kg)</string>
     <string name="edit_weight_step_hint">One tap of the +/− buttons. Leave blank for the default.</string>
     <string name="edit_notes">Notes</string>
+    <string name="edit_setup">Machine setup</string>
+    <string name="edit_setup_hint">What the machine prints at each adjustment. Leave blank for free weights.</string>
+    <string name="edit_tempo">Tempo</string>
+    <string name="edit_tempo_hint">Seconds, lowering first: lower · pause · lift · pause. X = explosive lift.</string>
+    <string name="edit_standard_reason">Why it changed</string>
+    <string name="edit_standard_reason_hint">Recorded with the change, so a flat chart can be read against it.</string>
+    <string name="edit_standard_history">Change history</string>
+    <string name="edit_standard_cleared">No setup or tempo</string>
     <string name="edit_save">Save</string>
     <string name="edit_saving">Saving\u2026</string>
     <string name="edit_primary_title">Primary muscles</string>
@@ -46,6 +54,19 @@
     <string name="error_primary_empty">Pick at least one primary muscle</string>
     <string name="error_muscle_overlap">A muscle cannot be both primary and secondary</string>
     <string name="error_parent_not_root">A variant cannot have variants of its own</string>
+    <string name="error_setup_invalid">Write it as S:3 H:2 — keys S P H R F, values as printed on the machine</string>
+    <string name="error_standard_reason_too_long">Keep the reason short</string>
+    <string name="error_tempo_invalid">Four digits of seconds — lower, pause, lift, pause. X only on the lift.</string>
+
+    <!-- Worked examples under the setup and tempo inputs. One per setup slot. -->
+    <string name="example_setup_seat">Seat · chest press, handles level with mid-chest</string>
+    <string name="example_setup_pad">Pad · leg extension back pad, knee in line with the pivot</string>
+    <string name="example_setup_handle">Handle · pec deck arms, start just behind the chest</string>
+    <string name="example_setup_range">Range · Smith machine safeties, just under the bottom rep</string>
+    <string name="example_setup_foot">Foot · hack squat foot plate angle</string>
+    <string name="example_tempo_controlled">Romanian deadlift · 3s down, 1s at the stretch, 1s up</string>
+    <string name="example_tempo_paused">Paused bench · 2s down, hold 1s on the chest, press hard</string>
+    <string name="example_tempo_squeeze">Leg curl · 4s lowering, 1s curl, 2s squeeze at the top</string>
 
     <!-- Muscle groups -->
 

@@ -159,6 +159,13 @@ data class BackupExercise(
      */
     @SerialName("weight_step_grams")
     val weightStepGrams: Long? = null,
+    /** Notation, e.g. `S:3 H:2`, so the file stays readable. Defaults keep older files restorable. */
+    val setup: String = "",
+    /** Notation, e.g. `3-1-1-0`; empty for none. */
+    val tempo: String = "",
+    /** Oldest first. Nested under its exercise, so it cannot reference one the file lacks. */
+    @SerialName("setup_history")
+    val setupHistory: List<BackupSetupRevision> = emptyList(),
     /** Muscle enum names, e.g. `MID_CHEST`. */
     val primary: List<String> = emptyList(),
     val secondary: List<String> = emptyList(),
@@ -166,6 +173,17 @@ data class BackupExercise(
     val createdAtUtcMillis: Long,
     @SerialName("updated_at_utc_millis")
     val updatedAtUtcMillis: Long,
+)
+
+/** One change to an exercise's standard. Keeps its id so a restore reproduces the log exactly. */
+@Serializable
+data class BackupSetupRevision(
+    val id: Long,
+    val setup: String = "",
+    val tempo: String = "",
+    val reason: String = "",
+    @SerialName("recorded_at_utc_millis")
+    val recordedAtUtcMillis: Long,
 )
 
 @Serializable

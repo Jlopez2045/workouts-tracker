@@ -2,6 +2,7 @@ package dev.xrob0t.base.feature.session
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,29 +15,41 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.xrob0t.base.core.designsystem.component.Eyebrow
 import dev.xrob0t.base.core.designsystem.component.ValueChip
+import dev.xrob0t.base.core.designsystem.component.spelledOut
 import dev.xrob0t.base.core.designsystem.theme.NumberStyle
 import dev.xrob0t.base.core.designsystem.theme.NumberStyleSmall
 import dev.xrob0t.base.core.model.EffortTarget
+import dev.xrob0t.base.core.model.ExerciseStandard
 import dev.xrob0t.base.core.model.SessionStep
 import dev.xrob0t.base.core.model.SetPosition
 import dev.xrob0t.base.core.model.SetResult
@@ -44,6 +57,7 @@ import dev.xrob0t.base.core.model.WorkSetType
 import dev.xrob0t.base.core.model.WorkoutSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
@@ -121,6 +135,52 @@ private fun WorkHeader(uiState: SessionUiState, step: SessionStep.Work, actions:
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 8.dp),
     )
+
+    StandardLine(uiState.standardFor(step.exerciseId))
+}
+
+/**
+ * The exercise's standard under its name. Press and hold spells it out: the notation is right to read at
+ * a glance but not something to have to remember, and the editor's legend is not on this screen.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StandardLine(standard: ExerciseStandard) {
+    if (standard.isEmpty) return
+
+    val spelled = standard.spelledOut()
+    val scope = rememberCoroutineScope()
+    val tooltip = rememberTooltipState(isPersistent = true)
+
+    // Driven here, not by TooltipBox's own long press, which hides the tooltip the moment the finger
+    // lifts — exactly when reading starts.
+    LaunchedEffect(tooltip.isVisible) {
+        if (tooltip.isVisible) {
+            delay(STANDARD_TOOLTIP_MILLIS)
+            tooltip.dismiss()
+        }
+    }
+
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(spelled) } },
+        state = tooltip,
+        modifier = Modifier.padding(bottom = 8.dp),
+        // Not focusable, so a visible tooltip never swallows the tap meant for Log set.
+        focusable = false,
+        enableUserInput = false,
+    ) {
+        Text(
+            text = standard.notation(),
+            style = NumberStyleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                // No click to perform, so no clickable ripple promising one.
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { scope.launch { tooltip.show() } }) }
+                .semantics { contentDescription = spelled }
+                .testTag("session:standard"),
+        )
+    }
 }
 
 /**
@@ -214,8 +274,12 @@ private fun RirRow(current: Double?, ghost: Double?, onRir: (Double?) -> Unit) {
  * sits beside it so overshooting is visible without being scolded.
  */
 @Composable
-internal fun RestCard(step: SessionStep.Rest, startedAtUtcMillis: Long?, actions: SessionActions) {
-    val chime = rememberRestChime()
+internal fun RestCard(
+    step: SessionStep.Rest,
+    startedAtUtcMillis: Long?,
+    actions: SessionActions,
+    onPlanReached: () -> Unit = rememberRestChime(),
+) {
     val planned = step.planned.inWholeSeconds.toInt()
 
     // Measured from when the previous set was logged, not from when this card
@@ -234,7 +298,7 @@ internal fun RestCard(step: SessionStep.Rest, startedAtUtcMillis: Long?, actions
             val now = startedAtUtcMillis.elapsedSeconds()
             // Fires on the crossing only, so the rest keeps counting up but
             // announces itself once.
-            if (elapsed < planned && now >= planned) chime()
+            if (elapsed < planned && now >= planned) onPlanReached()
             elapsed = now
         }
     }
@@ -400,6 +464,9 @@ private val RIR_OPTIONS = listOf(0.0, 1.0, 2.0, 3.0, 4.0)
 private const val SECONDS_STEP = 5
 private const val GRAMS_PER_KG = 1_000L
 private const val TICK_MILLIS = 1_000L
+
+/** Long enough to read both lines, short enough not to sit in the way. */
+private const val STANDARD_TOOLTIP_MILLIS = 4_000L
 
 /** Legible as a reference, quiet enough not to be mistaken for the live value. */
 private const val GHOST_ALPHA = 0.45f

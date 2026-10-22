@@ -7,7 +7,9 @@ import dev.xrob0t.base.core.model.DataResult
 import dev.xrob0t.base.core.model.Exercise
 import dev.xrob0t.base.core.model.ExerciseDraft
 import dev.xrob0t.base.core.model.ExerciseId
+import dev.xrob0t.base.core.model.ExerciseStandard
 import dev.xrob0t.base.core.model.Muscle
+import dev.xrob0t.base.core.model.StandardRevision
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -24,6 +26,9 @@ class FakeExerciseRepository : ExerciseRepository {
 
     /** Recorded `(id, archived)` calls, so tests can assert on restore as well as archive. */
     val archiveCalls = mutableListOf<Pair<ExerciseId, Boolean>>()
+
+    /** What [observeStandardHistory] replays, newest first. */
+    var standardHistory: List<StandardRevision> = emptyList()
 
     /** The `includeArchived` value the collector last subscribed with. */
     var lastIncludeArchived: Boolean? = null
@@ -55,6 +60,9 @@ class FakeExerciseRepository : ExerciseRepository {
         }
     }
 
+    override fun observeStandardHistory(id: ExerciseId): Flow<DataResult<List<StandardRevision>>> =
+        MutableStateFlow(DataResult.Success(standardHistory))
+
     override suspend fun save(draft: ExerciseDraft): DataResult<ExerciseId> {
         lastSavedDraft = draft
         return saveResult
@@ -72,6 +80,7 @@ fun exercise(
     primary: Set<Muscle> = setOf(Muscle.MID_CHEST),
     parent: Long? = null,
     archived: Boolean = false,
+    standard: ExerciseStandard = ExerciseStandard.NONE,
 ): Exercise = Exercise.fromStorage(
     id = ExerciseId(id),
     parentId = parent?.let(::ExerciseId),
@@ -79,5 +88,6 @@ fun exercise(
     primaryMuscles = primary,
     secondaryMuscles = emptySet(),
     notes = "",
+    standard = standard,
     isArchived = archived,
 )

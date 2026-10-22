@@ -4,9 +4,11 @@ import androidx.room.Embedded
 import androidx.room.Relation
 import dev.xrob0t.base.core.model.Exercise
 import dev.xrob0t.base.core.model.ExerciseId
+import dev.xrob0t.base.core.model.ExerciseStandard
 import dev.xrob0t.base.core.model.Grams
 import dev.xrob0t.base.core.model.Muscle
 import dev.xrob0t.base.core.model.MuscleRole
+import dev.xrob0t.base.core.model.StandardRevision
 
 /** An exercise together with its muscle rows, assembled by Room in one query. */
 data class ExerciseWithMuscles(
@@ -29,8 +31,16 @@ fun ExerciseWithMuscles.toDomain(): Exercise = Exercise.fromStorage(
     primaryMuscles = musclesWithRole(MuscleRole.PRIMARY),
     secondaryMuscles = musclesWithRole(MuscleRole.SECONDARY),
     notes = exercise.notes,
+    standard = ExerciseStandard.fromStorage(exercise.setup, exercise.tempo),
     isArchived = exercise.isArchived,
     weightStep = exercise.weightStepGrams?.let(::Grams),
+)
+
+/** Storage → domain for one revision, which keeps its own copy of the standard: that is what makes it history. */
+fun ExerciseSetupRevisionEntity.toDomain(): StandardRevision = StandardRevision(
+    standard = ExerciseStandard.fromStorage(setup, tempo),
+    reason = reason,
+    recordedAtUtcMillis = recordedAtUtcMillis,
 )
 
 private fun ExerciseWithMuscles.musclesWithRole(role: MuscleRole): Set<Muscle> =
@@ -47,6 +57,8 @@ fun Exercise.toEntity(createdAtUtcMillis: Long, updatedAtUtcMillis: Long): Exerc
     parentId = parentId?.value,
     name = name,
     notes = notes,
+    setup = standard.setup.notation(),
+    tempo = standard.tempo?.notation().orEmpty(),
     isArchived = isArchived,
     weightStepGrams = weightStep?.value,
     createdAtUtcMillis = createdAtUtcMillis,

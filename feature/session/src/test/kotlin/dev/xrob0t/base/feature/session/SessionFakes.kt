@@ -18,6 +18,7 @@ import dev.xrob0t.base.core.model.SessionStep
 import dev.xrob0t.base.core.model.SessionStepId
 import dev.xrob0t.base.core.model.SetLookup
 import dev.xrob0t.base.core.model.SetResult
+import dev.xrob0t.base.core.model.StandardRevision
 import dev.xrob0t.base.core.model.WorkSetType
 import dev.xrob0t.base.core.model.WorkoutSession
 import kotlinx.coroutines.flow.Flow
@@ -98,6 +99,9 @@ class FakeExerciseRepository(private val exercises: List<Exercise>) : ExerciseRe
     )
 
     override fun observeExercise(id: ExerciseId): Flow<DataResult<Exercise>> = throw NotImplementedError()
+
+    override fun observeStandardHistory(id: ExerciseId): Flow<DataResult<List<StandardRevision>>> =
+        throw NotImplementedError()
 
     override suspend fun save(draft: ExerciseDraft): DataResult<ExerciseId> = throw NotImplementedError()
 

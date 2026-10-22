@@ -11,6 +11,7 @@ import dev.xrob0t.base.core.model.DataResult
 import dev.xrob0t.base.core.model.Exercise
 import dev.xrob0t.base.core.model.ExerciseDraft
 import dev.xrob0t.base.core.model.ExerciseId
+import dev.xrob0t.base.core.model.StandardRevision
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -57,6 +58,12 @@ internal class DefaultExerciseRepository @Inject constructor(
         }.catch { emit(guard.failure("exercise.observe", it)) }
         .flowOn(ioDispatcher)
 
+    override fun observeStandardHistory(id: ExerciseId): Flow<DataResult<List<StandardRevision>>> = dao
+        .observeSetupRevisions(id.value)
+        .map { rows -> succeed(rows.map { it.toDomain() }) }
+        .catch { emit(guard.failure("exercise.observeStandardHistory", it)) }
+        .flowOn(ioDispatcher)
+
     override suspend fun save(draft: ExerciseDraft): DataResult<ExerciseId> = withContext(ioDispatcher) {
         guard.attempt("exercise.save") {
             // Resolve the parent so validate() can enforce one-level nesting.
@@ -77,6 +84,8 @@ internal class DefaultExerciseRepository @Inject constructor(
                         dao.upsertWithMuscles(
                             exercise = exercise.toEntity(createdAtUtcMillis = createdAt, updatedAtUtcMillis = now),
                             muscles = exercise::toMuscleEntities,
+                            // Stored only if the standard actually changed.
+                            reason = draft.standardChangeReason.trim(),
                         )
                     succeed(ExerciseId(id))
                 }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -47,17 +48,38 @@ class ExerciseEditViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = repository.observeExercise(ExerciseId(id)).first()) {
                 is DataResult.Success ->
-                    _uiState.update { it.copy(draft = ExerciseDraft.from(result.data), isLoading = false) }
+                    _uiState.update {
+                        it.copy(
+                            draft = ExerciseDraft.from(result.data),
+                            storedStandard = result.data.standard,
+                            isLoading = false,
+                        )
+                    }
 
                 is DataResult.Failure ->
                     _uiState.update { it.copy(isLoading = false, error = result.error) }
             }
+        }
+
+        // A history that fails to load is skipped: it is a record to consult, not a precondition for editing.
+        viewModelScope.launch {
+            repository.observeStandardHistory(ExerciseId(id))
+                .mapNotNull { (it as? DataResult.Success)?.data }
+                .collect { history -> _uiState.update { it.copy(standardHistory = history) } }
         }
     }
 
     fun onNameChange(value: String) = _uiState.update { it.copy(draft = it.draft.copy(name = value), error = null) }
 
     fun onNotesChange(value: String) = _uiState.update { it.copy(draft = it.draft.copy(notes = value)) }
+
+    /** Kept verbatim and canonicalised on save; rewriting it while typing would move the cursor. */
+    fun onSetupChange(value: String) = _uiState.update { it.copy(draft = it.draft.copy(setup = value)) }
+
+    fun onTempoChange(value: String) = _uiState.update { it.copy(draft = it.draft.copy(tempo = value)) }
+
+    fun onStandardReasonChange(value: String) =
+        _uiState.update { it.copy(draft = it.draft.copy(standardChangeReason = value)) }
 
     /**
      * Blank means "use the app default", which is why this clears to null rather

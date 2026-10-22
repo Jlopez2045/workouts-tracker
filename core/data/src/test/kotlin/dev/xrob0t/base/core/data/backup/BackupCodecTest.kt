@@ -4,6 +4,7 @@ import dev.xrob0t.base.core.database.dao.BackupTables
 import dev.xrob0t.base.core.database.entity.EffortKind
 import dev.xrob0t.base.core.database.entity.ExerciseEntity
 import dev.xrob0t.base.core.database.entity.ExerciseMuscleEntity
+import dev.xrob0t.base.core.database.entity.ExerciseSetupRevisionEntity
 import dev.xrob0t.base.core.database.entity.LoadKind
 import dev.xrob0t.base.core.database.entity.NoteEntity
 import dev.xrob0t.base.core.database.entity.NoteExerciseEntity
@@ -28,8 +29,43 @@ import org.junit.Test
  */
 class BackupCodecTest {
     private val exercises = listOf(
-        ExerciseEntity(1, null, "Barbell Bench Press", "cues", 2_500L, false, 100L, 200L),
-        ExerciseEntity(2, 1, "Incline Bench", "", null, true, 101L, 201L),
+        ExerciseEntity(
+            id = 1,
+            name = "Barbell Bench Press",
+            notes = "cues",
+            weightStepGrams = 2_500L,
+            createdAtUtcMillis = 100L,
+            updatedAtUtcMillis = 200L,
+        ),
+        ExerciseEntity(
+            id = 2,
+            parentId = 1,
+            name = "Incline Bench",
+            setup = "S:3 H:2",
+            tempo = "3-1-1-0",
+            isArchived = true,
+            createdAtUtcMillis = 101L,
+            updatedAtUtcMillis = 201L,
+        ),
+    )
+
+    /** Two changes on one exercise, so ordering as well as content is asserted. */
+    private val setupRevisions = listOf(
+        ExerciseSetupRevisionEntity(
+            id = 51,
+            exerciseId = 2,
+            setup = "S:2 H:2",
+            reason = "first measured",
+            recordedAtUtcMillis = 150L,
+        ),
+        ExerciseSetupRevisionEntity(
+            id = 52,
+            exerciseId = 2,
+            setup = "S:3 H:2",
+            tempo = "3-1-1-0",
+            reason = "shoulder, shorter stretch",
+            recordedAtUtcMillis = 201L,
+        ),
     )
     private val muscles = listOf(
         ExerciseMuscleEntity(1, Muscle.MID_CHEST, MuscleRole.PRIMARY),
@@ -104,6 +140,7 @@ class BackupCodecTest {
     private fun tables() = BackupTables(
         exercises = exercises,
         muscles = muscles,
+        setupRevisions = setupRevisions,
         routines = routines,
         blocks = blocks,
         steps = steps,
@@ -122,6 +159,7 @@ class BackupCodecTest {
 
         assertEquals(exercises, restored.exercises)
         assertEquals(muscles.sortedBy { it.role }, restored.muscles.sortedBy { it.role })
+        assertEquals(setupRevisions, restored.setupRevisions)
         assertEquals(routines, restored.routines)
         assertEquals(blocks, restored.blocks)
         assertEquals(steps, restored.steps)
@@ -206,6 +244,65 @@ class BackupCodecTest {
 
         assertEquals(notes, restored.notes)
         assertTrue(restored.noteExercises.none { it.exerciseId == 999L })
+    }
+
+    /**
+     * The setup log is append-only, so a restore that renumbered or reordered it
+     * would quietly rewrite history — the one thing a backup must not do.
+     */
+    @Test
+    fun `an exercise keeps its setup and every change to it, oldest first`() {
+        val restored = BackupCodec.decode(BackupCodec.encode(file())).toRows()
+        val revisions = restored.setupRevisions.filter { it.exerciseId == 2L }
+
+        assertEquals("S:3 H:2", restored.exercises.first { it.id == 2L }.setup)
+        assertEquals(listOf(51L, 52L), revisions.map { it.id })
+        assertEquals(listOf("S:2 H:2", "S:3 H:2"), revisions.map { it.setup })
+        assertEquals("shoulder, shorter stretch", revisions.last().reason)
+        assertEquals("3-1-1-0", restored.exercises.first { it.id == 2L }.tempo)
+        assertEquals(listOf("", "3-1-1-0"), revisions.map { it.tempo })
+    }
+
+    /** Older files lack the fields; they default instead of bumping `CURRENT_VERSION`, so this must restore. */
+    @Test
+    fun `a backup written before setups existed still restores`() {
+        val older = BackupCodec.decode(OLDER_FILE_JSON)
+
+        val restored = older.toRows()
+
+        assertEquals("Barbell Bench Press", restored.exercises.single().name)
+        assertTrue(restored.exercises.single().setup.isEmpty())
+        assertTrue(restored.exercises.single().tempo.isEmpty())
+        assertTrue(restored.setupRevisions.isEmpty())
+    }
+
+    /** A backup is a trust boundary: an unreadable line is refused, not stored and silently blanked later. */
+    @Test
+    fun `a setup or tempo the app cannot read is refused before anything is written`() {
+        val badSetup = file().let { it.copy(exercises = it.exercises.map { e -> e.copy(setup = "seat four") }) }
+        val badTempo = file().let {
+            it.copy(
+                exercises = it.exercises.map { e ->
+                    e.copy(setupHistory = e.setupHistory.map { r -> r.copy(tempo = "slow") })
+                },
+            )
+        }
+
+        assertThrows(BackupFormatException::class.java) { badSetup.toRows() }
+        assertThrows(BackupFormatException::class.java) { badTempo.toRows() }
+    }
+
+    /** Restored lines are canonical, exactly as the editor would have saved them. */
+    @Test
+    fun `restored setup and tempo are canonicalised`() {
+        val typed = file().let {
+            it.copy(exercises = it.exercises.map { e -> e.copy(setup = "h:2 s:3", tempo = "3110") })
+        }
+
+        val restored = typed.toRows().exercises.first()
+
+        assertEquals("S:3 H:2", restored.setup)
+        assertEquals("3-1-1-0", restored.tempo)
     }
 
     @Test
@@ -299,3 +396,24 @@ class BackupCodecTest {
         val VERSION_LINE = "$VERSION_FIELD,"
     }
 }
+
+/** Version 1 of the format, hand-written so the test survives future encoder changes. */
+private const val OLDER_FILE_JSON = """
+{
+  "version": 1,
+  "exported_at_utc_millis": 1700000000000,
+  "exercises": [
+    {
+      "id": 1,
+      "name": "Barbell Bench Press",
+      "notes": "cues",
+      "is_archived": false,
+      "weight_step_grams": 2500,
+      "primary": ["MID_CHEST"],
+      "secondary": ["TRICEPS"],
+      "created_at_utc_millis": 100,
+      "updated_at_utc_millis": 200
+    }
+  ]
+}
+"""

@@ -552,3 +552,39 @@ val MIGRATION_9_10 = Migration(9, 10) { connection ->
         "CREATE INDEX IF NOT EXISTS `index_routine_blocks_routine_id` ON `routine_blocks` (`routine_id`)",
     )
 }
+
+/**
+ * 10 → 11: machine setup and its revision log. Additive. The log starts empty: back-filling a revision
+ * for a setup nobody typed would record a change that never happened.
+ */
+val MIGRATION_10_11 = Migration(10, 11) { connection ->
+    connection.execSQL("ALTER TABLE `exercises` ADD COLUMN `setup` TEXT NOT NULL DEFAULT ''")
+
+    connection.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS `exercise_setup_revisions` (
+            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            `exercise_id` INTEGER NOT NULL,
+            `setup` TEXT NOT NULL,
+            `reason` TEXT NOT NULL DEFAULT '',
+            `recorded_at_utc_millis` INTEGER NOT NULL,
+            FOREIGN KEY(`exercise_id`) REFERENCES `exercises`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+        )
+        """.trimIndent(),
+    )
+    connection.execSQL(
+        """
+        CREATE INDEX IF NOT EXISTS `index_exercise_setup_revisions_exercise_id_recorded_at_utc_millis`
+        ON `exercise_setup_revisions` (`exercise_id`, `recorded_at_utc_millis`)
+        """.trimIndent(),
+    )
+}
+
+/**
+ * 11 → 12: tempo. Additive; a separate migration because 10 → 11 has already run on a device, and an
+ * edited migration leaves that device with a schema no build can open.
+ */
+val MIGRATION_11_12 = Migration(11, 12) { connection ->
+    connection.execSQL("ALTER TABLE `exercises` ADD COLUMN `tempo` TEXT NOT NULL DEFAULT ''")
+    connection.execSQL("ALTER TABLE `exercise_setup_revisions` ADD COLUMN `tempo` TEXT NOT NULL DEFAULT ''")
+}

@@ -50,6 +50,9 @@ sealed interface DataError {
             TITLE,
             BODY,
             TAGS,
+            SETUP,
+            TEMPO,
+            REASON,
         }
 
         enum class Reason { BLANK, EMPTY, OVERLAPPING, NOT_A_ROOT, TOO_LONG, OUT_OF_RANGE, INVALID }

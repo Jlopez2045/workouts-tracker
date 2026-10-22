@@ -114,6 +114,74 @@ class ExerciseDraftTest {
         )
     }
 
+    @Test
+    fun `a setup is parsed and stored canonically`() {
+        val result = validDraft.copy(setup = "h:2 s:3").validate()
+
+        assertEquals("S:3 H:2", (result as DataResult.Success).data.standard.setup.notation())
+    }
+
+    @Test
+    fun `no setup is a valid exercise`() {
+        assertNull(validDraft.copy(setup = "").localError())
+        assertTrue((validDraft.validate() as DataResult.Success).data.standard.isEmpty)
+    }
+
+    /** Strict on purpose: a line the app cannot read cannot be compared. */
+    @Test
+    fun `an unreadable setup is rejected`() {
+        assertValidationFailure(
+            draft = validDraft.copy(setup = "seat 4, pin 3"),
+            field = DataError.Validation.Field.SETUP,
+            reason = DataError.Validation.Reason.INVALID,
+        )
+    }
+
+    @Test
+    fun `an overlong change reason is rejected`() {
+        assertValidationFailure(
+            draft = validDraft.copy(
+                setup = "S:3",
+                standardChangeReason = "x".repeat(StandardRevision.REASON_MAX_LENGTH + 1),
+            ),
+            field = DataError.Validation.Field.REASON,
+            reason = DataError.Validation.Reason.TOO_LONG,
+        )
+    }
+
+    /** The reason belongs to the change, so it never reaches the exercise itself. */
+    @Test
+    fun `the change reason is not part of the exercise`() {
+        val draft = validDraft.copy(setup = "S:3", standardChangeReason = "shoulder")
+
+        val exercise = (draft.validate() as DataResult.Success).data
+
+        assertEquals("S:3", exercise.standard.setup.notation())
+        assertEquals("", ExerciseDraft.from(exercise).standardChangeReason)
+    }
+
+    @Test
+    fun `a tempo is parsed and stored canonically`() {
+        val exercise = (validDraft.copy(tempo = "31x0").validate() as DataResult.Success).data
+
+        assertEquals("3-1-X-0", exercise.standard.tempo?.notation())
+    }
+
+    @Test
+    fun `a blank tempo is no tempo, not an error`() {
+        assertNull(validDraft.copy(tempo = "  ").localError())
+        assertNull((validDraft.validate() as DataResult.Success).data.standard.tempo)
+    }
+
+    @Test
+    fun `an unreadable tempo is rejected`() {
+        assertValidationFailure(
+            draft = validDraft.copy(tempo = "slow"),
+            field = DataError.Validation.Field.TEMPO,
+            reason = DataError.Validation.Reason.INVALID,
+        )
+    }
+
     private fun assertValidationFailure(
         draft: ExerciseDraft,
         field: DataError.Validation.Field,
