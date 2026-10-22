@@ -49,12 +49,10 @@
     <string name="history_delete">Delete</string>
     <string name="history_delete_title">Delete this workout?</string>
     <string name="history_delete_body">It will be removed from your history permanently. This cannot be undone.</string>
-    <string name="history_month_summary">%1$s · %2$s kg</string>
     <plurals name="history_workouts">
         <item quantity="one">%1$d workout</item>
         <item quantity="other">%1$d workouts</item>
     </plurals>
-    <string name="history_volume">%1$s kg total</string>
     <!-- Double progression. The weight is already in the field; these explain why. -->
     <!-- Names the action, the delta and the evidence. The old wording stated a
          fact about last time and a bare number, and never said the field had
@@ -75,4 +73,61 @@
         <item quantity="one">%1$d of %2$d set reached the top of the range</item>
         <item quantity="other">%1$d of %2$d sets reached the top of the range</item>
     </plurals>
+    <!-- Calibration set: Part XVIII D.5's occasional set to real failure. -->
+    <string name="session_calibrate">Calibrate RIR: go to failure</string>
+    <string name="session_calibrate_hint">Set reps and RIR where you would normally stop, then keep going to real failure and log where it came.</string>
+    <string name="session_failure_reps">Reps at failure</string>
+    <!-- Coach: what the log says about the exercise on the card -->
+    <string name="coach_use_load">Use %1$s kg</string>
+    <string name="coach_calibrate_action">Calibrate</string>
+    <plurals name="coach_more">
+        <item quantity="one">Show %1$d more</item>
+        <item quantity="other">Show %1$d more</item>
+    </plurals>
+    <string name="coach_fewer">Show fewer</string>
+    <!-- %1$s is how many reps, on average, the last two sets missed their planned reserve by. -->
+    <string name="coach_too_hard">The last two sets ended %1$s reps closer to failure than planned. Take a step off, or stop a rep sooner.</string>
+    <string name="coach_too_easy">The last two sets ended %1$s reps further from failure than planned. Add a step, or go closer.</string>
+    <!-- %1$s is a signed change, e.g. "-6.1%". -->
+    <string name="coach_lone_decline">Down %1$s while the rest of the programme is not. Check the setup against the card, its place in the session, and any pain.</string>
+    <string name="coach_too_good">Up %1$s in one block, more than a settled lift gains. Check range of motion and tempo against the card before trusting it.</string>
+    <!-- Quantity is the sessions at one load; %2$s the load. -->
+    <plurals name="coach_reset">
+        <item quantity="one">%1$d session at %2$s kg without a rep gained. Take a tenth off and build back up.</item>
+        <item quantity="other">%1$d sessions at %2$s kg without a rep gained. Take a tenth off and build back up.</item>
+    </plurals>
+    <plurals name="coach_hold">
+        <item quantity="one">%1$d session at %2$s kg without a rep gained. Hold it once more; if nothing moves, take a tenth off.</item>
+        <item quantity="other">%1$d sessions at %2$s kg without a rep gained. Hold it once more; if nothing moves, take a tenth off.</item>
+    </plurals>
+    <!-- Quantity is the first set's reps after the step up to %1$s kg; %3$d the bottom of the range. -->
+    <plurals name="coach_smaller_step">
+        <item quantity="one">The step to %1$s kg dropped your first set to %2$d rep, under %3$d. Stay here until it reaches %3$d.</item>
+        <item quantity="other">The step to %1$s kg dropped your first set to %2$d reps, under %3$d. Stay here until it reaches %3$d.</item>
+    </plurals>
+    <string name="coach_calibrate">Last set, and no RIR check this week. If it is safe, go to failure to see how many reps you really had left.</string>
+    <!-- %2$s is the reps of each set last time at this load, e.g. "12 · 12 · 11". -->
+    <string name="coach_beat">To beat at %1$s kg: %2$s</string>
+    <string name="coach_new_load">New load at %1$s kg: %2$d or more on every set is the job.</string>
+    <string name="coach_settling">Settling in: session %1$d of %2$d. Learn the movement; nothing is judged yet.</string>
+    <string name="coach_revised">The card changed since last time, so today starts a new series.</string>
+    <string name="coach_new_slot">First time in this slot of the routine, so today starts a new series.</string>
+    <plurals name="coach_to_verdict">
+        <item quantity="one">%1$d more session to a first verdict.</item>
+        <item quantity="other">%1$d more sessions to a first verdict.</item>
+    </plurals>
+    <!-- Verdict, signed change, noise band in percent. -->
+    <string name="coach_judged">%1$s: %2$s against the block before (noise ±%3$s%%).</string>
+    <string name="coach_verdict_up">Going up</string>
+    <string name="coach_verdict_flat">No clear change</string>
+    <string name="coach_verdict_down">Going down</string>
+    <string name="coach_verdict_too_early">Too early</string>
+    <!-- Rested so far, planned, still to go. -->
+    <string name="coach_rest_short">Rested %1$s of %2$s. Wait %3$s more so this set compares with last time.</string>
+    <!-- %2$d is the bottom of the rep range. -->
+    <string name="coach_next_add">Next time: %1$s kg, %2$d or more on every set.</string>
+    <!-- %2$d is the rep count every set has to reach. -->
+    <string name="coach_next_hold">Next time: %1$s kg again, until every set reaches %2$d.</string>
+    <!-- In a superset's header: the exercise, then its plan for next time. -->
+    <string name="coach_next_named">%1$s: %2$s</string>
 </resources>

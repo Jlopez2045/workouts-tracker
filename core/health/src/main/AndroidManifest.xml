@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Read-only, and only what the progress screens' context strip draws: body
+      weight, energy intake and sleep. Nothing is written back, and nothing read
+      here leaves the device - it is drawn and discarded.
+
+      History: without it Health Connect returns only the 30 days before the
+      grant, and the strip compares twelve-week blocks.
+    -->
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_NUTRITION" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+
+    <!-- Android 11-13 keep Health Connect as an app, which package visibility hides without this. -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+</manifest>

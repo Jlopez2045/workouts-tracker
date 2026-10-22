@@ -117,6 +117,11 @@ data class BackupSessionStep(
     val resultGrams: Long? = null,
     @SerialName("result_rir")
     val resultRir: Double? = null,
+    /** Optional, so files written before calibration sets existed still restore. */
+    @SerialName("calibration_stop_reps")
+    val calibrationStopReps: Int? = null,
+    @SerialName("calibration_predicted_rir")
+    val calibrationPredictedRir: Double? = null,
     @SerialName("completed_at_utc_millis")
     val completedAtUtcMillis: Long? = null,
     @SerialName("rest_actual_seconds")

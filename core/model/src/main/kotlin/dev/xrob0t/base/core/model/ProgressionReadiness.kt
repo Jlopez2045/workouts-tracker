@@ -69,7 +69,7 @@ data class ProgressionReadiness(
             // One weight and a rep count on every set, or the group was not one
             // attempt at one load and there is nothing to have earned.
             val weight = results.mapNotNull(SetResult::weight).distinct().singleOrNull()?.takeIf { it.value > 0 }
-            val reps = results.mapNotNull(SetResult::reps).takeIf { it.size == results.size && it.isNotEmpty() }
+            val reps = results.mapNotNull(SetResult::repsAtStop).takeIf { it.size == results.size && it.isNotEmpty() }
             if (weight == null || reps == null) return null
 
             return ProgressionReadiness(

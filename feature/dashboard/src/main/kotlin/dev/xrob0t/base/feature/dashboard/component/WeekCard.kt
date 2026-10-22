@@ -3,8 +3,6 @@ package dev.xrob0t.base.feature.dashboard.component
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -13,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import dev.xrob0t.base.core.model.Consistency
 import dev.xrob0t.base.core.model.WeekSummary
 import dev.xrob0t.base.feature.dashboard.R
-import dev.xrob0t.base.feature.dashboard.asTonnage
 
 /**
  * The week so far, and the least clever thing on the screen on purpose.
@@ -25,6 +22,9 @@ import dev.xrob0t.base.feature.dashboard.asTonnage
  * missed four". It is the one design idea worth taking wholesale from the
  * nutrition app that does this best: a screen that scolds is a screen the user
  * stops opening, and a training log is only worth anything if it gets opened.
+ *
+ * No tonnage. It is the number every other tracker leads with, and it rises
+ * with every set added whether or not anything got stronger.
  */
 @Composable
 internal fun WeekCard(week: WeekSummary, consistency: Consistency?, modifier: Modifier = Modifier) {
@@ -52,22 +52,6 @@ internal fun WeekCard(week: WeekSummary, consistency: Consistency?, modifier: Mo
                 value = (consistency?.streakWeeks ?: 0).toString(),
                 label = stringResource(R.string.dashboard_week_streak),
                 modifier = Modifier.weight(1f),
-            )
-            Stat(
-                value = week.volumeLoadGramReps.asTonnage(),
-                label = stringResource(R.string.dashboard_week_tonnage),
-                modifier = Modifier.weight(1f),
-                // Kept small and grey deliberately: tonnage is the metric every
-                // other tracker leads with, and it is the one that means least.
-                emphasis = false,
-            )
-        }
-
-        if (!week.isEmpty) {
-            Text(
-                text = stringResource(R.string.dashboard_week_tonnage_note),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

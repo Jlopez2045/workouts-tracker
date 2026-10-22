@@ -69,7 +69,7 @@ private fun RoutineStep.toSessionStep(position: Int, blockIndex: Int): SessionSt
  * number you were going to enter is usually the number you hit last time.
  */
 fun SessionStep.Work.suggest(previous: SetResult?): SetResult = SetResult(
-    reps = previous?.reps ?: effort.defaultReps(),
+    reps = previous?.repsAtStop ?: effort.defaultReps(),
     seconds = previous?.seconds ?: (effort as? EffortTarget.Timed)?.seconds,
     weight = previous?.weight ?: load.defaultWeight(),
     rir = null,

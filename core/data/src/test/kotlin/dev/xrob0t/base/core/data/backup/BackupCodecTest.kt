@@ -116,6 +116,8 @@ class BackupCodecTest {
             resultReps = 10,
             resultGrams = 60_000L,
             resultRir = 1.0,
+            calibrationStopReps = 8,
+            calibrationPredictedRir = 2.0,
             completedAtUtcMillis = 550L,
             restActualSeconds = 131,
         ),
@@ -179,6 +181,9 @@ class BackupCodecTest {
         assertEquals(10, set.resultReps)
         assertEquals(60_000L, set.resultGrams)
         assertEquals(1.0, set.resultRir!!, 0.0)
+        // A calibration set keeps where it would have stopped and what was predicted there.
+        assertEquals(8, set.calibrationStopReps)
+        assertEquals(2.0, set.calibrationPredictedRir!!, 0.0)
         assertEquals(550L, set.completedAtUtcMillis)
         assertEquals(131, set.restActualSeconds)
         // The prescription is kept beside the result: it is what makes a set

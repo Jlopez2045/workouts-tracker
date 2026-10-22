@@ -7,6 +7,17 @@ package dev.xrob0t.base.core.model
 data class ExerciseStandard(val setup: MachineSetup, val tempo: Tempo?) {
     val isEmpty: Boolean get() = setup.isEmpty && tempo == null
 
+    /**
+     * Whether going from [before] to this changed something written: a setting it
+     * had now reads differently or is gone, or its tempo is another tempo.
+     *
+     * Filling in what [before] left blank is not a change — it documents what was
+     * already being done. Counting it cut a series wherever a card was written in
+     * two sittings, setup one day and tempo the next.
+     */
+    fun changes(before: ExerciseStandard): Boolean = before.setup.slots.any { (slot, value) -> setup[slot] != value } ||
+        (before.tempo != null && before.tempo != tempo)
+
     /** `S:4 H:2 T:3-1-1-0`. The `T:` key keeps a bare tempo from being read as a rep target. */
     fun notation(): String = listOfNotNull(
         setup.notation().ifEmpty { null },
@@ -46,3 +57,12 @@ data class StandardRevision(val standard: ExerciseStandard, val reason: String, 
         const val REASON_MAX_LENGTH = 80
     }
 }
+
+/**
+ * When an exercise's standard changed, from its revisions oldest first: each one
+ * that [ExerciseStandard.changes] what came before. The first card never does —
+ * with nothing written before it, nothing shows it changed the lift.
+ */
+fun List<StandardRevision>.changeTimes(): List<Long> = zipWithNext()
+    .filter { (before, after) -> after.standard.changes(before.standard) }
+    .map { (_, after) -> after.recordedAtUtcMillis }

@@ -588,3 +588,13 @@ val MIGRATION_11_12 = Migration(11, 12) { connection ->
     connection.execSQL("ALTER TABLE `exercises` ADD COLUMN `tempo` TEXT NOT NULL DEFAULT ''")
     connection.execSQL("ALTER TABLE `exercise_setup_revisions` ADD COLUMN `tempo` TEXT NOT NULL DEFAULT ''")
 }
+
+/**
+ * 12 → 13: calibration sets. Additive and nullable — no set logged before this
+ * was a calibration, so null is the true value for every existing row, not a
+ * placeholder.
+ */
+val MIGRATION_12_13 = Migration(12, 13) { connection ->
+    connection.execSQL("ALTER TABLE `session_steps` ADD COLUMN `calibration_stop_reps` INTEGER")
+    connection.execSQL("ALTER TABLE `session_steps` ADD COLUMN `calibration_predicted_rir` REAL")
+}

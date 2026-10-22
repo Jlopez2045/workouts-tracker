@@ -5,23 +5,15 @@ import androidx.lifecycle.SavedStateHandle
 import dev.xrob0t.base.core.data.repository.TrainingHistoryRepository
 import dev.xrob0t.base.core.model.DataError
 import dev.xrob0t.base.core.model.DataResult
-import dev.xrob0t.base.core.model.EffortTarget
-import dev.xrob0t.base.core.model.Exercise
-import dev.xrob0t.base.core.model.ExerciseId
-import dev.xrob0t.base.core.model.Grams
-import dev.xrob0t.base.core.model.LoadTarget
-import dev.xrob0t.base.core.model.Muscle
 import dev.xrob0t.base.core.model.MuscleGroup
-import dev.xrob0t.base.core.model.SessionId
-import dev.xrob0t.base.core.model.SessionStep
-import dev.xrob0t.base.core.model.SessionStepId
-import dev.xrob0t.base.core.model.SetResult
+import dev.xrob0t.base.core.model.Pattern
 import dev.xrob0t.base.core.model.TrainingHistory
-import dev.xrob0t.base.core.model.Trend
-import dev.xrob0t.base.core.model.WorkSetType
-import dev.xrob0t.base.core.model.WorkoutSession
+import dev.xrob0t.base.core.model.Verdict
+import dev.xrob0t.base.feature.dashboard.progress.ProgressRange
+import dev.xrob0t.base.feature.dashboard.progress.ProgressTab
 import dev.xrob0t.base.feature.dashboard.progress.ProgressUiState
 import dev.xrob0t.base.feature.dashboard.progress.ProgressViewModel
+import dev.xrob0t.base.feature.dashboard.progress.series
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -30,6 +22,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Clock
@@ -41,7 +35,7 @@ class ProgressViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val history = MutableStateFlow<DataResult<TrainingHistory>>(DataResult.Success(Training.sixWeeks()))
+    private val history = MutableStateFlow<DataResult<TrainingHistory>>(DataResult.Success(Training.history()))
     private val repository = object : TrainingHistoryRepository {
         override fun observeHistory() = history
     }
@@ -58,43 +52,41 @@ class ProgressViewModelTest {
         uiState.first { !it.isLoading && until(it) }
 
     @Test
-    fun `every lift reaches its own verdict`() = runTest {
+    fun `every series reaches its own verdict`() = runTest {
         val state = viewModel().state()
 
         assertEquals(
-            mapOf(
-                "Bench press" to Trend.Direction.UP,
-                "Back squat" to Trend.Direction.FLAT,
-                "Curl" to Trend.Direction.DOWN,
-            ),
-            state.lifts.associate { it.exercise.name to it.trend.direction },
+            mapOf("Bench press" to Verdict.UP, "Back squat" to Verdict.FLAT, "Curl" to Verdict.DOWN),
+            state.series.associate { it.exercise.name to it.verdict },
         )
+        assertEquals(mapOf(Verdict.UP to 1, Verdict.FLAT to 1, Verdict.DOWN to 1), state.counts)
     }
 
-    /** Filtering the overall line to "going down" would draw a chart of nothing but losses. */
+    /** Filtering the verdict to "going down" would otherwise recount the programme as nothing but losses. */
     @Test
-    fun `a verdict filter narrows the list and leaves the overall line alone`() = runTest {
+    fun `a verdict filter narrows the board and leaves the breadth count alone`() = runTest {
         val viewModel = viewModel()
         val before = viewModel.state()
 
-        viewModel.onDirectionChange(Trend.Direction.UP)
-        val after = viewModel.state { it.query.direction == Trend.Direction.UP }
+        viewModel.onVerdictChange(Verdict.UP)
+        val after = viewModel.state { it.query.verdict == Verdict.UP }
 
         assertEquals(listOf("Bench press"), after.shown.map { it.exercise.name })
-        assertEquals(before.index, after.index)
+        assertEquals(before.breadth, after.breadth)
+        assertEquals(1, after.breadth.up)
+        assertEquals(1, after.breadth.down)
     }
 
     @Test
-    fun `a muscle group redraws the overall line from its own lifts`() = runTest {
+    fun `a muscle group counts only its own series`() = runTest {
         val viewModel = viewModel()
-        // Up, level and down: the median week of all three is level.
-        assertEquals(1.0, viewModel.state().index.last().value, TOLERANCE)
 
         viewModel.onGroupChange(MuscleGroup.CHEST)
         val chest = viewModel.state { it.group == MuscleGroup.CHEST }
 
-        assertEquals(listOf("Bench press"), chest.lifts.map { it.exercise.name })
-        assertEquals(72.5 / 60.0, chest.index.last().value, TOLERANCE)
+        assertEquals(listOf("Bench press"), chest.series.map { it.exercise.name })
+        assertEquals(1, chest.breadth.up)
+        assertEquals(0, chest.breadth.down)
     }
 
     @Test
@@ -104,7 +96,7 @@ class ProgressViewModelTest {
         viewModel.onGroupChange(MuscleGroup.LEGS)
         viewModel.onGroupChange(MuscleGroup.LEGS)
 
-        assertEquals(3, viewModel.state { it.group == null }.lifts.size)
+        assertEquals(3, viewModel.state { it.group == null }.series.size)
     }
 
     @Test
@@ -121,6 +113,80 @@ class ProgressViewModelTest {
         assertEquals(3, viewModel.state { it.query.text.isEmpty() }.shown.size)
     }
 
+    @Test
+    fun `clearing the filters lets go of the group and the verdict too`() = runTest {
+        val viewModel = viewModel()
+        viewModel.onGroupChange(MuscleGroup.CHEST)
+        viewModel.onVerdictChange(Verdict.UP)
+
+        viewModel.onFiltersClear()
+        Snapshot.sendApplyNotifications()
+        val state = viewModel.state { it.group == null && it.query.verdict == null }
+
+        assertEquals(3, state.shown.size)
+    }
+
+    /** One lift falling while the rest are not is that lift's problem, and the screen says so. */
+    @Test
+    fun `a lift falling alone is flagged as a lone decline`() = runTest {
+        val patterns = viewModel().state().patterns
+
+        val lone = patterns.filterIsInstance<Pattern.LoneDecline>()
+        assertEquals(listOf("Curl"), lone.map { it.series.exercise.name })
+        assertTrue(patterns.none { it is Pattern.BroadDecline })
+    }
+
+    @Test
+    fun `the dose covers the weeks of the range chosen`() = runTest {
+        val viewModel = viewModel()
+        assertEquals(ProgressRange.THREE_MONTHS.weeks, viewModel.state().dose.size)
+
+        viewModel.onRangeChange(ProgressRange.ONE_MONTH)
+
+        assertEquals(ProgressRange.ONE_MONTH.weeks, viewModel.state { it.range == ProgressRange.ONE_MONTH }.dose.size)
+    }
+
+    @Test
+    fun `the tab chosen survives in the saved state`() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onTabChange(ProgressTab.EFFORT)
+
+        assertEquals(ProgressTab.EFFORT, viewModel.state { it.tab == ProgressTab.EFFORT }.tab)
+    }
+
+    /** The curl moved a block later two weeks ago: two lines strictly, one pooled. */
+    @Test
+    fun `the board draws a line per slot until asked for one per exercise`() = runTest {
+        history.value = DataResult.Success(Training.history(curlMovedAt = MOVED))
+        val viewModel = viewModel()
+        val strict = viewModel.state()
+
+        viewModel.onExerciseOnlyChange(true)
+        val pooled = viewModel.state { it.exerciseOnly }
+
+        assertFalse(strict.exerciseOnly)
+        assertEquals(2, strict.series.count { it.exercise == Training.curl })
+        val curl = pooled.series.single { it.exercise == Training.curl }
+        assertNull(curl.slot)
+        assertEquals(Training.WEEKS, curl.readings.size)
+    }
+
+    /** Pooled, two slots or two card versions read as a change that never happened: no advice is given on that. */
+    @Test
+    fun `pooling redraws the board and leaves the verdict and the findings alone`() = runTest {
+        history.value = DataResult.Success(Training.history(curlMovedAt = MOVED))
+        val viewModel = viewModel()
+        val strict = viewModel.state()
+
+        viewModel.onExerciseOnlyChange(true)
+        val pooled = viewModel.state { it.exerciseOnly }
+
+        assertEquals(strict.breadth, pooled.breadth)
+        assertEquals(strict.patterns, pooled.patterns)
+        assertTrue(pooled.patterns.mapNotNull { it.series }.all { it.slot != null })
+    }
+
     /** Without its own branch a read failure rendered as "nothing logged", which is a different claim. */
     @Test
     fun `a failed read is an error, not an empty screen`() = runTest {
@@ -129,61 +195,11 @@ class ProgressViewModelTest {
         val state = viewModel().state()
 
         assertEquals(DataError.NotFound, state.error)
-        assertFalse(state.isEmpty)
+        assertFalse(state.hasHistory)
+        assertTrue(state.series.isEmpty())
     }
 
     private companion object {
-        const val TOLERANCE = 1e-3
+        const val MOVED = Training.WEEKS - 2
     }
-}
-
-/** Six weekly sessions of three lifts: bench climbing, squat level, curl sliding. */
-private object Training {
-    const val NOW = 1_792_000_000_000L
-    private const val WEEK = 7L * 24 * 60 * 60 * 1_000
-
-    private val bench = exercise(1, "Bench press", Muscle.MID_CHEST)
-    private val squat = exercise(2, "Back squat", Muscle.QUADS)
-    private val curl = exercise(3, "Curl", Muscle.BICEPS)
-
-    fun sixWeeks(): TrainingHistory = TrainingHistory(
-        (0 until WEEKS).map(::session),
-        listOf(bench, squat, curl).associateBy(Exercise::id),
-    )
-
-    private fun session(week: Int): WorkoutSession {
-        val at = NOW - (WEEKS - week) * WEEK
-        return WorkoutSession.fromStorage(
-            id = SessionId(week + 1L),
-            routineId = null,
-            routineName = "Full body",
-            startedAtUtcMillis = at,
-            finishedAtUtcMillis = at + WEEK / 100,
-            notes = "",
-            steps = listOf(
-                work(bench, position = 0, kilos = 60.0 + 2.5 * week, at = at),
-                work(squat, position = 1, kilos = 100.0, at = at),
-                work(curl, position = 2, kilos = 20.0 - 0.5 * week, at = at),
-            ),
-        )
-    }
-
-    private fun work(exercise: Exercise, position: Int, kilos: Double, at: Long) = SessionStep.Work.fromStorage(
-        id = SessionStepId(position + 1L),
-        position = position,
-        blockIndex = 0,
-        round = 1,
-        exerciseId = exercise.id,
-        prescribedExerciseId = exercise.id,
-        type = WorkSetType.WORKING,
-        effort = EffortTarget.Exactly(5),
-        load = LoadTarget.Unspecified,
-        result = SetResult(reps = 5, weight = Grams.ofKilograms(kilos), completedAtUtcMillis = at),
-        isSkipped = false,
-    )
-
-    private fun exercise(id: Long, name: String, muscle: Muscle) =
-        Exercise.fromStorage(ExerciseId(id), null, name, setOf(muscle), emptySet(), "", false)
-
-    private const val WEEKS = 6
 }

@@ -13,4 +13,8 @@
 
     <!-- Shown as this app's entry in the "open with" and share sheets. -->
     <string name="note_import_label">New note</string>
+    <!-- Health Connect privacy rationale -->
+    <string name="health_rationale_title">Why weight, food and sleep</string>
+    <string name="health_rationale_body">The Progress screen shows them beside your training, so a dip in strength can be read against what else happened that week: a lower body weight, a stretch of eating under target, short nights.\n\nThis app only reads them. It never writes to Health Connect, never stores what it reads, and never sends it anywhere: each value is drawn on screen and discarded. You can withdraw access at any time in Health Connect.</string>
+    <string name="health_rationale_close">Close</string>
 </resources>

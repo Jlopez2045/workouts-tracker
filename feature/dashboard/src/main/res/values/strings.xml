@@ -20,8 +20,6 @@
     <string name="dashboard_week_quiet">Nothing yet this week</string>
     <string name="dashboard_week_sessions">sessions</string>
     <string name="dashboard_week_streak">week streak</string>
-    <string name="dashboard_week_tonnage">kg × reps</string>
-    <string name="dashboard_week_tonnage_note">Tonnage is here for interest — sets per muscle is the number that decides anything.</string>
 
     <!-- Ready to progress -->
     <string name="dashboard_progression_title">Ready to go up</string>
@@ -67,22 +65,6 @@
     <string name="dashboard_show_all">Show every muscle</string>
     <string name="dashboard_show_worked">Show only what was trained</string>
 
-    <!-- Momentum -->
-    <string name="dashboard_momentum_title">Are the lifts moving</string>
-    <string name="dashboard_momentum_caption">Estimated max, read from your logged reps and effort.</string>
-    <!-- "no change this window can detect", not "has not moved": a four-week
-         estimate carries several percent of error, and a lifter progressing
-         normally gains less than that. Claiming a stall would usually be wrong. -->
-    <plurals name="dashboard_momentum_plateau">
-        <item quantity="one">%1$d lift shows no change this window can detect.</item>
-        <item quantity="other">%1$d lifts show no change this window can detect.</item>
-    </plurals>
-    <plurals name="dashboard_momentum_notes">
-        <item quantity="one">%1$d note on this</item>
-        <item quantity="other">%1$d notes on this</item>
-    </plurals>
-    <string name="dashboard_kilos">%1$s kg</string>
-
     <!-- Execution -->
     <string name="dashboard_execution_title">How the plan actually went</string>
     <string name="dashboard_execution_faithful">Sessions are being run close to as written.</string>
@@ -123,24 +105,15 @@
         <item quantity="other">%1$d weeks in a row</item>
     </plurals>
 
-    <!-- Records -->
-    <string name="dashboard_records_title">Recent records</string>
-    <string name="dashboard_records_caption">All time, not just this window.</string>
-    <string name="dashboard_records_heaviest">%1$s kg × %2$d</string>
-    <string name="dashboard_records_estimated">%1$s kg est.</string>
-    <!-- Strength over time (dashboard card) -->
-    <string name="dashboard_strength_title">Strength over time</string>
-    <string name="dashboard_strength_up">Your lifts are getting stronger: about %1$s a month.</string>
-    <string name="dashboard_strength_flat">No clear change across your lifts in this window.</string>
-    <string name="dashboard_strength_down">Your lifts are trending down in this window.</string>
-    <string name="dashboard_strength_too_early">A few more weeks of training and a trend will show here.</string>
-    <string name="dashboard_strength_open">See every lift</string>
-
     <!-- Progress -->
     <string name="progress_title">Progress</string>
     <string name="progress_back">Back</string>
+    <string name="progress_tab_lifts">Lifts</string>
+    <string name="progress_tab_dose">Dose</string>
+    <string name="progress_tab_effort">Effort</string>
+    <string name="progress_tab_context">Context</string>
     <!-- Short on purpose: five segments share a phone's width. The spoken form
-         is what a screen reader says, since "1M" aloud is "one em". -->
+         is what a screen reader says instead. -->
     <string name="progress_range_1m">1M</string>
     <string name="progress_range_3m">3M</string>
     <string name="progress_range_6m">6M</string>
@@ -152,89 +125,236 @@
     <string name="progress_range_1y_spoken">Last year</string>
     <string name="progress_range_all_spoken">All time</string>
     <string name="progress_group_all">All muscles</string>
-    <string name="progress_overall_all">All lifts</string>
-    <!-- %1$s is a muscle group: "All lifts · Legs", matching the unfiltered "All lifts". -->
-    <string name="progress_overall_group">All lifts · %1$s</string>
-    <string name="progress_overall_caption">Every lift counted equally, against where it stood at the start of this range. Press and drag the chart to read any week.</string>
-    <string name="progress_overall_one_week">One week logged so far. A second week starts the line.</string>
-    <string name="progress_overall_none">Nothing to chart in this range yet.</string>
-    <string name="progress_since">since %1$s</string>
-    <string name="progress_week_of">week of %1$s</string>
-    <!-- Spoken description of the overall chart: dates, change, verdict. -->
-    <string name="progress_overall_spoken">Overall strength from %1$s to %2$s: %3$s. %4$s.</string>
-    <!-- Chart legend: the solid line on the overall chart, and the dashed fitted line on every chart. -->
-    <string name="progress_legend_strength">Combined strength</string>
-    <string name="progress_legend_trend">Trend</string>
-    <!-- %1$s is a signed rate, e.g. "+1.4%" or "+2.5 kg". -->
-    <string name="progress_per_month">%1$s a month</string>
-    <string name="progress_direction_up">Going up</string>
-    <!-- "No clear change", never "stalled": inside the noise of a few sessions is
-         a different claim from not moving, and usually the true one. -->
-    <string name="progress_direction_flat">No clear change</string>
-    <string name="progress_direction_down">Going down</string>
-    <string name="progress_direction_too_early">Too early to tell</string>
-    <plurals name="progress_lifts_count">
-        <item quantity="one">%1$d lift</item>
-        <item quantity="other">%1$d lifts</item>
+    <string name="progress_no_active">No exercise trained in the last four weeks.</string>
+
+    <!-- Is the programme working (breadth) -->
+    <string name="breadth_title">Is the programme working?</string>
+    <string name="breadth_progressing">Progressing</string>
+    <string name="breadth_declining">Broad decline</string>
+    <!-- Enough series to judge, and neither side past chance. -->
+    <string name="breadth_no_verdict">No clear direction</string>
+    <string name="breadth_too_early">Too early to tell</string>
+    <!-- The breadth strings count series, and "series" is the same word for one or many;
+         "up", "down" and "needed" agree with nothing. -->
+    <string name="breadth_counts" tools:ignore="PluralsCandidate">%1$d up · %2$d down</string>
+    <string name="breadth_needed" tools:ignore="PluralsCandidate">%1$d of %2$d needed on one side to rule out chance.</string>
+    <plurals name="breadth_too_few">
+        <item quantity="one">%1$d series can be compared so far. A verdict needs five.</item>
+        <item quantity="other">%1$d series can be compared so far. A verdict needs five.</item>
     </plurals>
-    <plurals name="progress_sessions">
-        <item quantity="one">%1$d session</item>
-        <item quantity="other">%1$d sessions</item>
+    <string name="breadth_meaning_progressing">More series rose than chance explains. Keep going.</string>
+    <string name="breadth_meaning_declining">More series fell than chance explains. Look at sleep, food, illness and stress, then take a lighter week.</string>
+    <string name="breadth_meaning_no_verdict">Neither side is past chance. That is normal between blocks: give it a few more weeks before changing anything.</string>
+    <string name="breadth_meaning_too_early">A series is compared once it has six sessions past its first four. Keep logging.</string>
+    <string name="breadth_explainer">A series is one exercise in one slot of one routine. Its latest sessions are compared with as many before them, up to six against six, and only a change past its noise band counts as up or down.</string>
+    <string name="breadth_open_progress">See every series</string>
+
+    <!-- Verdicts. "No clear change", never "stalled": inside the noise is not the same as not moving. -->
+    <string name="verdict_up">Going up</string>
+    <string name="verdict_flat">No clear change</string>
+    <string name="verdict_down">Going down</string>
+    <string name="verdict_too_early">Too early</string>
+
+    <!-- What the log says (patterns) -->
+    <string name="patterns_title">What the log says</string>
+    <plurals name="patterns_more">
+        <item quantity="one">Show %1$d more</item>
+        <item quantity="other">Show %1$d more</item>
     </plurals>
-    <string name="progress_sort_most_trained">Most trained</string>
-    <string name="progress_sort_fastest">Fastest gains</string>
-    <string name="progress_sort_slowest">Slowest gains</string>
+    <string name="patterns_fewer">Show fewer</string>
+    <string name="pattern_broad_progress" tools:ignore="PluralsCandidate">%1$d of %2$d series going up: the programme is working</string>
+    <string name="pattern_broad_decline" tools:ignore="PluralsCandidate">%1$d of %2$d series going down: a broad decline</string>
+    <!-- Quantity is the number of load steps. -->
+    <plurals name="pattern_sawtooth">
+        <item quantity="one">%1$s: double progression working, %2$d load step so far</item>
+        <item quantity="other">%1$s: double progression working, %2$d load steps so far</item>
+    </plurals>
+    <!-- Quantity is the sessions at one load. -->
+    <plurals name="pattern_flat_run">
+        <item quantity="one">%1$s: %2$d session at %3$s kg without a rep gained</item>
+        <item quantity="other">%1$s: %2$d sessions at %3$s kg without a rep gained</item>
+    </plurals>
+    <!-- Quantity is the first set's reps. -->
+    <plurals name="pattern_jumped_early">
+        <item quantity="one">%1$s: first set at %2$d rep after the load went up, below the range\'s %3$d</item>
+        <item quantity="other">%1$s: first set at %2$d reps after the load went up, below the range\'s %3$d</item>
+    </plurals>
+    <!-- Quantity is the top of the rep range. -->
+    <plurals name="pattern_jump_overdue">
+        <item quantity="one">%1$s: every set at %2$d rep or more two sessions running</item>
+        <item quantity="other">%1$s: every set at %2$d reps or more two sessions running</item>
+    </plurals>
+    <!-- %2$s is a signed change, e.g. "-6.1%". -->
+    <string name="pattern_lone_decline">%1$s: %2$s while the rest of the programme is not falling</string>
+    <string name="pattern_too_good">%1$s: %2$s in one block, more than a settled lift gains</string>
+    <!-- Quantity is how many weeks the replaced version lasted. -->
+    <plurals name="pattern_churn">
+        <item quantity="one">%1$s: replaced after only %2$d week</item>
+        <item quantity="other">%1$s: replaced after only %2$d weeks</item>
+    </plurals>
+    <!-- %1$s is a signed rep count, e.g. "+1.7". -->
+    <string name="pattern_effort_drift">The reps in reserve you log are off by %1$s on average</string>
+    <string name="pattern_action_continue">Keep going.</string>
+    <string name="pattern_action_deload">Check sleep, food, illness and stress, then take a lighter week.</string>
+    <string name="pattern_action_reset">Hold the load one more session. If nothing moves, take a tenth off and build back up.</string>
+    <string name="pattern_action_smaller_step">The step was too big: use a smaller one next time.</string>
+    <string name="pattern_action_add_load">Add load next session.</string>
+    <string name="pattern_action_check_exercise">Check this exercise\'s setup, its place in the session and any pain: the programme is not the cause.</string>
+    <string name="pattern_action_film">Film a set and check it against the exercise\'s card before believing it.</string>
+    <string name="pattern_action_hold">Keep the new version unchanged for twelve weeks so it can be judged.</string>
+    <string name="pattern_action_recalibrate">Do a calibration set or two on the Effort tab\'s instructions.</string>
+
+    <!-- The board -->
+    <plurals name="board_count">
+        <item quantity="one">%1$d series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
+    <!-- Under a count of sessions on a board row with no verdict yet: "4 / to go". Short: the column is narrow. -->
+    <string name="board_to_go">to go</string>
+    <string name="board_no_load">No load</string>
+    <!-- A verdict filter chip: how many series reached it, then the verdict. -->
+    <string name="progress_verdict_chip">%1$d · %2$s</string>
+    <string name="progress_sort_gain">Biggest gain</string>
+    <string name="progress_sort_drop">Biggest drop</string>
     <string name="progress_sort_recent">Recently trained</string>
     <string name="progress_sort_name">Name</string>
     <string name="progress_sort_spoken">Sort by: %1$s</string>
     <string name="progress_search">Search lifts</string>
     <string name="progress_search_clear">Clear search</string>
     <string name="progress_open_lift">Open %1$s</string>
-    <string name="progress_no_lifts_headline">No lifts logged in this range</string>
-    <string name="progress_show_all_time">Show all time</string>
-    <string name="progress_no_match_headline">No lifts match these filters</string>
+    <string name="progress_no_match_headline">No series match these filters</string>
+    <string name="progress_exercise_only">Exercise only</string>
+    <string name="progress_exercise_only_off">Each slot and card version is its own line, so like is compared with like.</string>
+    <string name="progress_exercise_only_on">Every slot and card version pooled into one line. A move between slots can read as a change in strength, so the verdict and findings stay per slot.</string>
     <string name="progress_clear_filters">Clear filters</string>
 
-    <!-- One lift -->
-    <string name="lift_metric_estimated_max">Estimated max</string>
-    <string name="lift_metric_heaviest">Heaviest set</string>
-    <string name="lift_metric_reps">Best reps</string>
-    <string name="lift_metric_volume">Volume</string>
-    <string name="lift_explain_estimated_max">The most you could lift for one rep, worked out from your weight, reps and reps in reserve. It rises when you add weight or reps, so it is the clearest single sign that progressive overload is working.</string>
-    <string name="lift_explain_heaviest">The heaviest working set each session. Flat stretches are normal: double progression adds reps first and weight second.</string>
-    <string name="lift_explain_reps">The most reps in a single working set each session.</string>
-    <string name="lift_explain_volume">Weight × reps across every working set. It rises when you add sets, reps or weight.</string>
-    <plurals name="lift_reps_value">
-        <item quantity="one">%1$d rep</item>
-        <item quantity="other">%1$d reps</item>
+    <!-- One series -->
+    <!-- "Lower A · slot 4": the routine, and the exercise's position in it counted from one. -->
+    <string name="series_place">%1$s · slot %2$d</string>
+    <!-- An exercise drawn as one line, every slot pooled. -->
+    <string name="series_place_all">All slots</string>
+    <!-- Kilograms, but not a one-rep max: the word "index" says so. -->
+    <string name="series_index">%1$s kg index</string>
+    <!-- %1$d is the block size, %2$s the signed change, %3$s the noise band. -->
+    <!-- A block is three to six sessions, never one. -->
+    <string name="series_comparison" tools:ignore="PluralsCandidate">Last %1$d sessions against the %1$d before: %2$s (%3$s)</string>
+    <string name="series_threshold">noise ±%1$s%%</string>
+    <!-- %2$d is the settling-in count, four: never one. -->
+    <string name="series_settling" tools:ignore="PluralsCandidate">Settling in: %1$d of the first %2$d sessions logged.</string>
+    <plurals name="series_to_verdict">
+        <item quantity="one">%1$d more session to a first verdict.</item>
+        <item quantity="other">%1$d more sessions to a first verdict.</item>
     </plurals>
-    <string name="lift_volume_value">%1$s kg × reps</string>
-    <!-- %1$s is a signed change with its unit, %2$s a date: "+7.5 kg since Jul 22". -->
-    <string name="lift_change_since">%1$s since %2$s</string>
-    <!-- Spoken description of a lift's chart: metric, dates, first and last values, verdict. -->
-    <string name="lift_chart_spoken">%1$s from %2$s to %3$s: %4$s to %5$s. %6$s.</string>
-    <string name="lift_insight_up">Going up by about %1$s a month. Progressive overload is working: keep doing what you are doing.</string>
-    <!-- %1$s is this lift's own weight step, e.g. "2.5". -->
-    <string name="lift_insight_flat">No clear change across these sessions. To move it, add a rep to one set, or %1$s kg to the bar once every set reaches the top of its range.</string>
-    <string name="lift_insight_flat_no_load">No clear change across these sessions. To move it, add a rep to one set next time.</string>
-    <string name="lift_insight_down">Trending down. Before changing the plan, check sleep, recovery and whether rests are being cut short.</string>
-    <!-- No noun follows the count, so nothing here agrees with a plural. -->
-    <string name="lift_insight_too_early">Too early to call. A trend needs at least four sessions across two weeks; this range has %1$d.</string>
-    <string name="lift_summary_title">This range</string>
-    <string name="lift_summary_start">Started at</string>
-    <string name="lift_summary_best">Best</string>
-    <string name="lift_summary_sessions">Sessions</string>
-    <string name="lift_summary_rate">Rate</string>
-    <string name="lift_summary_rate_pending">Needs more sessions</string>
-    <string name="lift_log_title">Session by session</string>
-    <string name="lift_best_badge">Best</string>
-    <string name="lift_top_set">%1$s kg × %2$d</string>
-    <string name="lift_rir">%1$s RIR</string>
-    <plurals name="lift_working_sets">
-        <item quantity="one">%1$d set</item>
-        <item quantity="other">%1$d sets</item>
+    <string name="series_no_index">No load logged, so there is no index: read the reps below.</string>
+    <!-- Spoken: sessions with an index, the latest index, then where the series stands. -->
+    <plurals name="series_chart_spoken">
+        <item quantity="one">Strength index over %1$d session, latest %2$s. %3$s</item>
+        <item quantity="other">Strength index over %1$d sessions, latest %2$s. %3$s</item>
     </plurals>
-    <string name="lift_empty_headline">No sessions of this lift in this range</string>
+    <string name="series_legend_session">Session</string>
+    <string name="series_legend_settling">Settling in</string>
+    <string name="series_legend_mean">Block mean</string>
+    <string name="series_ladder_title">Load and reps</string>
+    <!-- Spoken: sessions, first load, last load, rep range. -->
+    <plurals name="series_ladder_spoken">
+        <item quantity="one">Reps of every set over %1$d session. Load from %2$s to %3$s kg. Rep range %4$s.</item>
+        <item quantity="other">Reps of every set over %1$d sessions. Load from %2$s to %3$s kg. Rep range %4$s.</item>
+    </plurals>
+    <string name="series_latest">Latest</string>
+    <string name="series_settling_short">settling in</string>
+    <string name="series_log_title">Sessions</string>
+    <plurals name="series_log_all">
+        <item quantity="one">Show all %1$d session</item>
+        <item quantity="other">Show all %1$d sessions</item>
+    </plurals>
+    <string name="series_log_fewer">Show fewer</string>
+
+    <!-- One exercise -->
+    <plurals name="lift_earlier">
+        <item quantity="one">%1$d earlier series</item>
+        <item quantity="other">%1$d earlier series</item>
+    </plurals>
+    <string name="lift_earlier_hide">Hide earlier series</string>
+    <string name="lift_notes">Notes on this exercise</string>
+    <string name="lift_index_title">About the index</string>
+    <string name="lift_index_body">Each working set scores load × (1 + (reps + RIR) / 30), Epley\'s formula, and a session scores the median of its sets. It compares sessions of one series and is not a one-rep max. A new slot or a revised card starts a new series, because the numbers either side of the change cannot be compared. The first four sessions of an exercise are drawn hollow and never judged: gains there are mostly learning the movement.</string>
+    <string name="lift_empty_headline">No working sets of this exercise logged yet</string>
+
+    <!-- Dose -->
+    <string name="dose_title">Hard sets per muscle</string>
+    <string name="dose_caption">Sets within four reps of failure, week by week. A muscle worked secondarily counts half a set.</string>
+    <string name="dose_none">No hard sets in this range.</string>
+    <string name="dose_legend_under">Under %1$s</string>
+    <string name="dose_legend_within">%1$s–%2$s</string>
+    <string name="dose_legend_over">Over %1$s</string>
+    <string name="dose_legend_none">No target</string>
+    <!-- Spoken for a muscle with no target: muscle, each week's sets. -->
+    <string name="dose_row_spoken_untargeted">%1$s: %2$s hard sets. No target.</string>
+    <!-- Spoken per row: muscle, each week's sets, weeks on target, weeks shown. Quantity is the weeks shown. -->
+    <plurals name="dose_row_spoken">
+        <item quantity="one">%1$s: %2$s hard sets. On target %3$d of %4$d week.</item>
+        <item quantity="other">%1$s: %2$s hard sets. On target %3$d of %4$d weeks.</item>
+    </plurals>
+
+    <!-- Effort calibration -->
+    <string name="calibration_title">Is the effort you log honest?</string>
+    <string name="calibration_caption">The reps you really had left, found by going to failure, minus the reps in reserve you guessed. Within a rep either way is honest.</string>
+    <string name="calibration_none">No calibration sets yet.</string>
+    <!-- %1$s is a signed rep count, e.g. "+1.3". -->
+    <string name="calibration_reps">%1$s reps</string>
+    <plurals name="calibration_need_more">
+        <item quantity="one">%1$d more calibration set gives a reading.</item>
+        <item quantity="other">%1$d more calibration sets give a reading.</item>
+    </plurals>
+    <string name="calibration_high">You have more left than you log: your sets are further from failure than the log says, so your hard-set counts run high.</string>
+    <string name="calibration_low">You have less left than you log: your sets are closer to failure than the log says.</string>
+    <string name="calibration_honest">Your guesses land within a rep. The effort you log can be trusted.</string>
+    <string name="calibration_set_label">Calibration set</string>
+    <string name="calibration_mean_label">Mean of the last three</string>
+    <plurals name="calibration_spoken">
+        <item quantity="one">%1$d calibration set. Mean error of the last three: %2$s reps.</item>
+        <item quantity="other">%1$d calibration sets. Mean error of the last three: %2$s reps.</item>
+    </plurals>
+    <string name="calibration_log_title">Calibration sets</string>
+    <!-- Date, the reps in reserve guessed, the reps in reserve found. -->
+    <string name="calibration_row">%1$s · guessed %2$s, had %3$d</string>
+    <string name="calibration_how_title">How to calibrate</string>
+    <string name="calibration_how_body">Every few weeks, on the last set of a machine or cable exercise: set the reps where you would normally stop and the reps in reserve you would give them, turn on “Calibrate RIR”, then keep going to real failure and log where it came. Never on a heavy barbell lift without a spotter.</string>
+
+    <!-- Context -->
+    <string name="context_health_title">Body, food and sleep</string>
+    <string name="context_health_unavailable">Health Connect is not on this phone, so only training is shown.</string>
+    <string name="context_health_needs_update">Health Connect needs an update before it can share weight, food and sleep.</string>
+    <string name="context_health_connect">Read your weight, calories and sleep from Health Connect, to see what else changed when strength did. Read only, and nothing leaves the phone.</string>
+    <string name="context_health_failed">Could not read Health Connect.</string>
+    <string name="context_health_nothing">Nothing from Health Connect in this range.</string>
+    <string name="context_connect">Connect Health Connect</string>
+    <string name="context_update">Update</string>
+    <string name="context_retry">Try again</string>
+    <string name="context_weight">Body weight</string>
+    <string name="context_weight_caption">Weekly average, kg</string>
+    <string name="context_energy">Calories</string>
+    <string name="context_energy_caption">Daily average each week, kcal</string>
+    <string name="context_sleep">Sleep</string>
+    <string name="context_sleep_caption">Average a night each week, hours</string>
+    <string name="context_sessions">Sessions</string>
+    <string name="context_per_week">Per week</string>
+    <string name="context_adherence">Sets done of planned</string>
+    <string name="context_adherence_caption">Each week\'s completed sets against the plan</string>
+    <!-- Spoken: the panel, how many weeks have a value, the latest value. -->
+    <plurals name="context_spoken">
+        <item quantity="one">%1$s: %2$d week, latest %3$s.</item>
+        <item quantity="other">%1$s: %2$d weeks, latest %3$s.</item>
+    </plurals>
+    <string name="context_target_add">Set target</string>
+    <string name="context_target_set">Target %1$s</string>
+    <string name="context_target_title">Daily calorie target</string>
+    <string name="context_target_label">kcal a day</string>
+    <!-- Kilocalories, bounds of a range: agrees with nothing. -->
+    <string name="context_target_range" tools:ignore="PluralsCandidate">Between %1$d and %2$d</string>
+    <string name="context_target_save">Save</string>
+    <string name="context_target_clear">Clear</string>
+    <string name="context_target_cancel">Cancel</string>
 
     <string name="dashboard_error_headline">Could not read your training</string>
     <string name="dashboard_error_action">Pull down to try again</string>

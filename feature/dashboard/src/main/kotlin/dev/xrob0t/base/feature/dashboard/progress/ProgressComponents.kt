@@ -1,11 +1,18 @@
 package dev.xrob0t.base.feature.dashboard.progress
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -13,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -22,12 +30,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.xrob0t.base.core.designsystem.component.ToneDot
+import dev.xrob0t.base.core.model.ExerciseId
+import dev.xrob0t.base.core.model.Pattern
 import dev.xrob0t.base.feature.dashboard.R
 
 /**
@@ -96,12 +108,17 @@ internal fun Headline(value: String, caption: String, modifier: Modifier = Modif
 /**
  * An empty result that says why, and offers the one tap that fixes it.
  *
- * Every empty state on these screens is caused by a filter, so every one of
- * them carries the way out — a dead end with only an explanation leaves the user
- * to work out which of five controls to undo.
+ * An empty state caused by a filter always carries the way out — a dead end with
+ * only an explanation leaves the user to work out which of five controls to
+ * undo. One with nothing to undo, such as no lift trained lately, has no button.
  */
 @Composable
-internal fun EmptyResult(headline: String, action: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
+internal fun EmptyResult(
+    headline: String,
+    modifier: Modifier = Modifier,
+    action: String? = null,
+    onAction: () -> Unit = {},
+) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -113,13 +130,96 @@ internal fun EmptyResult(headline: String, action: String, onAction: () -> Unit,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        TextButton(onClick = onAction) { Text(action) }
+        action?.let { TextButton(onClick = onAction) { Text(it) } }
     }
+}
+
+/**
+ * Whether each exercise is drawn as one line, every slot and card pooled, instead
+ * of a line per slot. The sentence under it says what the current choice costs,
+ * so the pooled line is never read as the strict one.
+ */
+@Composable
+internal fun ExerciseOnlySwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = MIN_TOUCH.dp)
+            // One target for the words and the switch, as in settings.
+            .toggleable(value = checked, onValueChange = onChange, role = Role.Switch),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.progress_exercise_only),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(
+                    if (checked) R.string.progress_exercise_only_on else R.string.progress_exercise_only_off,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // null: the row owns the click and the semantics.
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/**
+ * One finding as a row: its tone, the sentence, and — when it is about one
+ * exercise and there is somewhere to open — the way there. The whole row is the
+ * target, 48 dp, with a chevron so it reads as one, and a screen reader hears
+ * where it goes.
+ */
+@Composable
+internal fun FindingRow(pattern: Pattern, onOpenLift: ((ExerciseId) -> Unit)? = null) {
+    val exercise = pattern.exercise
+    val open = if (exercise != null && onOpenLift != null) ({ onOpenLift(exercise.id) }) else null
+    val label = exercise?.let { stringResource(R.string.progress_open_lift, it.name) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = MIN_TOUCH.dp)
+            .then(open?.let { Modifier.clickable(onClickLabel = label, role = Role.Button, onClick = it) } ?: Modifier)
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToneDot(pattern.tone)
+        Text(
+            text = pattern.title(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (open != null) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** What to do about a finding, under its sentence and level with it. */
+@Composable
+internal fun FindingAction(pattern: Pattern) {
+    Text(
+        text = stringResource(pattern.actionRes()),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = ACTION_INDENT.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BackTopBar(title: String, onBack: () -> Unit) {
+internal fun BackTopBar(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
         title = {
             Text(
@@ -137,7 +237,12 @@ internal fun BackTopBar(title: String, onBack: () -> Unit) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.progress_back))
             }
         },
+        actions = actions,
     )
 }
 
 private const val HEADLINE_MIN = 20
+private const val MIN_TOUCH = 48
+
+/** The tone dot and the gap after it, so an action lines up with the sentence above. */
+private const val ACTION_INDENT = 20

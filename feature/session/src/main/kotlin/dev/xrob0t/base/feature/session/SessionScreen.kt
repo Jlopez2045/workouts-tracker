@@ -55,7 +55,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.xrob0t.base.core.designsystem.component.Eyebrow
 import dev.xrob0t.base.core.designsystem.theme.LocalSetTypeAccents
 import dev.xrob0t.base.core.designsystem.theme.NumberStyleSmall
+import dev.xrob0t.base.core.model.Exercise
 import dev.xrob0t.base.core.model.ExerciseId
+import dev.xrob0t.base.core.model.Grams
+import dev.xrob0t.base.core.model.ProgressionReadiness
 import dev.xrob0t.base.core.model.SessionStep
 import dev.xrob0t.base.core.model.SessionStepId
 import dev.xrob0t.base.core.model.SetPosition
@@ -264,6 +267,8 @@ private fun StepList(uiState: SessionUiState, steps: List<SessionStep>, actions:
     // Once per session, not once per row: the answer is the same for every row
     // and working it out per row walks the whole plan each time.
     val positions = remember(steps) { uiState.session?.setPositions().orEmpty() }
+    // What each finished exercise asks of next time, per block: the same lift in two blocks is two questions.
+    val plans = remember(steps, uiState.exerciseSteps) { steps.plansByBlock(uiState.exerciseSteps) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("session:list"),
@@ -271,7 +276,11 @@ private fun StepList(uiState: SessionUiState, steps: List<SessionStep>, actions:
     ) {
         steps.groupBy(SessionStep::blockIndex).forEach { (_, blockSteps) ->
             item(key = "header-${blockSteps.first().id.value}") {
-                BlockHeader(blockSteps.blockTitle(uiState))
+                BlockHeader(
+                    blockSteps.blockTitle(uiState),
+                    plans[blockSteps.first().blockIndex].orEmpty(),
+                    uiState.exerciseNames,
+                )
             }
 
             items(blockSteps, key = { it.id.value }) { step ->
@@ -326,17 +335,55 @@ private fun WorkSetType.labelRes(): Int = when (this) {
     WorkSetType.DROP -> R.string.set_type_drop
 }
 
+/**
+ * A block's name, and once its sets are done, what they ask of next time — named
+ * per exercise only in a superset, where there is more than one to tell apart.
+ */
 @Composable
-private fun BlockHeader(title: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+private fun BlockHeader(title: String, plans: List<ProgressionReadiness>, names: Map<ExerciseId, String>) {
+    val lines = plans.mapNotNull { plan ->
+        plan.nextTime()?.let { line ->
+            if (plans.size >
+                1
+            ) {
+                stringResource(R.string.coach_next_named, names[plan.exerciseId].orEmpty(), line)
+            } else {
+                line
+            }
+        }
+    }
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Eyebrow(title, Modifier.weight(1f))
+        Eyebrow(title)
+        lines.forEach { line ->
+            Text(
+                text = line,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("session:nextTime"),
+            )
+        }
     }
 }
+
+/** Each block's finished working groups, judged for next time — one per exercise and prescription. */
+private fun List<SessionStep>.plansByBlock(steps: Map<ExerciseId, Grams>): Map<Int, List<ProgressionReadiness>> =
+    filterIsInstance<SessionStep.Work>()
+        .filter { it.type == WorkSetType.WORKING }
+        .groupBy { Triple(it.blockIndex, it.exerciseId, it.effort) }
+        .mapNotNull { (key, group) ->
+            val (block, exercise, _) = key
+            ProgressionReadiness.of(
+                group.sortedBy(SessionStep.Work::position),
+                steps[exercise] ?: Exercise.DEFAULT_WEIGHT_STEP,
+            )
+                ?.let { block to it }
+        }
+        .groupBy({ it.first }, { it.second })
 
 /** Names the block by its exercises, the same way the routine editor titles it. */
 @Composable

@@ -90,20 +90,6 @@ class SessionSnapshotTest {
     }
 
     @Test
-    fun `volume load counts working sets and ignores warmups`() {
-        val steps = routine(
-            block(
-                work(type = WorkSetType.WARMUP),
-                work(),
-            ),
-        ).toSessionSteps()
-
-        val session = session(steps).withResult(0, reps = 10, kilos = 40.0).withResult(1, reps = 5, kilos = 100.0)
-
-        assertEquals(500_000L, session.volumeLoad)
-    }
-
-    @Test
     fun `the draft prefills from the last performance, not the plan`() {
         val step = routine(
             block(work(effort = EffortTarget.Range(8, 12), load = LoadTarget.Absolute(Grams.ofKilograms(60.0)))),

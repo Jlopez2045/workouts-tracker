@@ -65,6 +65,10 @@ interface ExerciseDao {
     )
     fun observeSetupRevisions(exerciseId: Long): Flow<List<ExerciseSetupRevisionEntity>>
 
+    /** Every exercise's revisions, oldest first — where the progress screens cut one series from the next. */
+    @Query("SELECT * FROM exercise_setup_revisions ORDER BY recorded_at_utc_millis, id")
+    fun observeAllSetupRevisions(): Flow<List<ExerciseSetupRevisionEntity>>
+
     /**
      * Inserts or updates an exercise, replaces its muscle rows, and appends a revision when its standard
      * changed — atomically.

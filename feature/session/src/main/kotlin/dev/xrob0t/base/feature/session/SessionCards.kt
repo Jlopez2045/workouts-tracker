@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -73,6 +74,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun WorkCard(uiState: SessionUiState, step: SessionStep.Work, actions: SessionActions) {
     val draft = uiState.draft ?: return
+    val coaching = uiState.coaching()
 
     Column(
         Modifier
@@ -82,12 +84,20 @@ internal fun WorkCard(uiState: SessionUiState, step: SessionStep.Work, actions: 
     ) {
         WorkHeader(uiState, step, actions)
 
+        // Before the numbers: what to do differently is decided before the weight is loaded,
+        // and a set already logged has nothing left to change.
+        if (step.result == null) {
+            // Rest makes working sets comparable; a warm-up's rest decides nothing.
+            if (step.type == WorkSetType.WORKING) RestGuard(uiState.restStartedAtUtcMillis, uiState.plannedRestBefore)
+            CoachPanel(coaching, step.id.value, actions, Modifier.padding(bottom = 8.dp))
+        }
+
         SetInputs(step, draft, uiState.previous, uiState.weightStepFor(step.exerciseId), actions)
 
         // Under the numbers, above the buttons: it explains the weight already
         // sitting in the field, so it has to be read after that field and before
         // the tap that commits it.
-        if (step.result == null) {
+        if (step.result == null && coaching.showsBanner) {
             ProgressionBanner(uiState.progression, uiState.keptPreviousWeight, actions.onKeepPreviousWeight)
         }
 
@@ -212,7 +222,7 @@ private fun SetInputs(
             labelRes = R.string.session_reps,
             value = draft.reps ?: 0,
             unit = "",
-            ghost = previous?.reps?.toString(),
+            ghost = previous?.repsAtStop?.toString(),
             onDown = { actions.onDraft { d -> d.plusReps(-1) } },
             onUp = { actions.onDraft { d -> d.plusReps(1) } },
             onType = { typed -> actions.onDraft { d -> d.withReps(typed.toInt()) } },
@@ -231,6 +241,43 @@ private fun SetInputs(
     )
 
     RirRow(draft.rir, previous?.rir) { value -> actions.onDraft { it.copy(rir = value) } }
+
+    // Working sets counted in reps: a warm-up is light on purpose, and a hold or a distance has no reps to guess.
+    if (step.isCalibratable) CalibrationInput(draft, actions)
+}
+
+/**
+ * The occasional set taken past its stop to real failure, to check the RIR the
+ * log runs on (Part XVIII §D.5).
+ *
+ * One quiet chip rather than a field on every set: the book asks for this now and
+ * then, not weekly, and a control that is always open gets used by accident.
+ */
+@Composable
+private fun CalibrationInput(draft: SetDraft, actions: SessionActions) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FilterChip(
+            selected = draft.isCalibrating,
+            onClick = { actions.onDraft(SetDraft::toggleCalibration) },
+            label = { Text(stringResource(R.string.session_calibrate)) },
+            modifier = Modifier.testTag("session:calibrate"),
+        )
+        if (draft.isCalibrating) {
+            Text(
+                text = stringResource(R.string.session_calibrate_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Stepper(
+                labelRes = R.string.session_failure_reps,
+                value = draft.failureReps ?: 0,
+                unit = "",
+                onDown = { actions.onDraft { d -> d.plusFailureReps(-1) } },
+                onUp = { actions.onDraft { d -> d.plusFailureReps(1) } },
+                onType = { typed -> actions.onDraft { d -> d.withFailureReps(typed.toInt()) } },
+            )
+        }
+    }
 }
 
 /**
@@ -463,7 +510,7 @@ private fun Double.trimZero(): String = if (this % 1.0 == 0.0) toLong().toString
 private val RIR_OPTIONS = listOf(0.0, 1.0, 2.0, 3.0, 4.0)
 private const val SECONDS_STEP = 5
 private const val GRAMS_PER_KG = 1_000L
-private const val TICK_MILLIS = 1_000L
+internal const val TICK_MILLIS = 1_000L
 
 /** Long enough to read both lines, short enough not to sit in the way. */
 private const val STANDARD_TOOLTIP_MILLIS = 4_000L
@@ -475,7 +522,7 @@ private const val GHOST_ALPHA = 0.45f
 private const val NOT_STARTED = "–:--"
 
 /** Seconds since an epoch stamp, floored at zero against a clock that moved back. */
-private fun Long?.elapsedSeconds(): Int =
+internal fun Long?.elapsedSeconds(): Int =
     this?.let { ((System.currentTimeMillis() - it) / MILLIS_PER_SECOND).toInt().coerceAtLeast(0) } ?: 0
 
 /** Fixed so the three reference values align and the controls never shift. */
@@ -512,13 +559,6 @@ internal fun FinishedSummary(session: WorkoutSession) {
             style = NumberStyle.copy(fontSize = MaterialTheme.typography.titleMedium.fontSize),
             color = MaterialTheme.colorScheme.onSurface,
         )
-        if (session.volumeLoad > 0) {
-            Text(
-                text = stringResource(R.string.history_volume, (session.volumeLoad / GRAMS_PER_KG).toString()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 

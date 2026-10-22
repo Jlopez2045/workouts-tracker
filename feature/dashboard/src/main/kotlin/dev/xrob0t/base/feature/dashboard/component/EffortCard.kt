@@ -8,10 +8,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.xrob0t.base.core.designsystem.component.short
 import dev.xrob0t.base.core.designsystem.theme.LocalTrainingAccents
 import dev.xrob0t.base.core.model.EffortPoint
 import dev.xrob0t.base.feature.dashboard.R
-import dev.xrob0t.base.feature.dashboard.asSets
 
 /**
  * How hard the training actually felt, against how hard it was meant to feel.
@@ -50,12 +50,12 @@ internal fun EffortCard(effort: List<EffortPoint>, modifier: Modifier = Modifier
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Stat(
-                value = latest.loggedRir.asSets(),
+                value = latest.loggedRir.short(),
                 label = stringResource(R.string.dashboard_effort_logged),
                 modifier = Modifier.weight(1f),
             )
             Stat(
-                value = target?.asSets() ?: "—",
+                value = target?.short() ?: "—",
                 label = stringResource(R.string.dashboard_effort_target),
                 modifier = Modifier.weight(1f),
                 emphasis = false,

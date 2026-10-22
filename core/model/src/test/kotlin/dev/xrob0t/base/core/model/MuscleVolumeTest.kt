@@ -97,10 +97,10 @@ class MuscleVolumeTest {
     /** No honest target exists for these, so none is asserted. */
     @Test
     fun `stabilisers carry no verdict`() {
-        assertEquals(MuscleVolume.Standing.UNTARGETED, MuscleVolume(Muscle.ROTATOR_CUFF, 0.0, null).standing)
-        assertEquals(MuscleVolume.Standing.UNTARGETED, MuscleVolume(Muscle.TRANSVERSE_ABDOMINIS, 2.0, null).standing)
-        assertEquals(MuscleVolume.Standing.UNTARGETED, MuscleVolume(Muscle.ERECTOR_SPINAE, 30.0, null).standing)
-        assertEquals(MuscleVolume.Standing.UNDER, MuscleVolume(Muscle.LATS, 0.0, null).standing)
+        assertEquals(MuscleVolume.Standing.UNTARGETED, MuscleVolume(Muscle.ROTATOR_CUFF, 0.0).standing)
+        assertEquals(MuscleVolume.Standing.UNTARGETED, MuscleVolume(Muscle.TRANSVERSE_ABDOMINIS, 2.0).standing)
+        assertEquals(MuscleVolume.Standing.UNTARGETED, MuscleVolume(Muscle.ERECTOR_SPINAE, 30.0).standing)
+        assertEquals(MuscleVolume.Standing.UNDER, MuscleVolume(Muscle.LATS, 0.0).standing)
     }
 
     /** An untrained muscle must stay on the chart — that absence is the finding. */
@@ -129,5 +129,5 @@ class MuscleVolumeTest {
         assertTrue(volume.all { it.setsPerWeek == 0.0 })
     }
 
-    private fun standingAt(sets: Double) = MuscleVolume(Muscle.LATS, sets, null).standing
+    private fun standingAt(sets: Double) = MuscleVolume(Muscle.LATS, sets).standing
 }

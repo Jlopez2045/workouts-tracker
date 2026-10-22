@@ -3,9 +3,9 @@ package dev.xrob0t.base.feature.dashboard
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import dev.xrob0t.base.core.model.ExerciseId
 import dev.xrob0t.base.feature.dashboard.progress.LiftProgressScreen
-import dev.xrob0t.base.feature.dashboard.progress.ProgressRange
 import dev.xrob0t.base.feature.dashboard.progress.ProgressScreen
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -31,26 +31,25 @@ data object DashboardRoute
 data object ProgressRoute
 
 /**
- * One lift's progress.
+ * One exercise's progress, series by series. Not ranged: a series is judged on its own blocks.
  *
- * @param range the span to open on — the one the Progress screen was showing, so
- *   stepping into a lift from "1Y" does not quietly drop back to three months.
+ * @param exerciseOnly whether it opens pooled, as the board it was opened from was drawn.
  */
 @Serializable
 @SerialName("progress-lift")
-data class LiftProgressRoute(val exerciseId: Long, val range: ProgressRange = ProgressRange.THREE_MONTHS)
+data class LiftProgressRoute(val exerciseId: Long, val exerciseOnly: Boolean = false)
 
 /**
  * The dashboard and the progress screens it opens.
  *
  * Progress lives here rather than in a feature of its own because it is the
  * dashboard's "is it working" question asked at length — the same history, the
- * same arithmetic, the same cards. `:app` still owns notes and settings, because
+ * same arithmetic, the same cards. `:app` still owns settings, because
  * a feature may never reach into another feature.
  *
- * @param onOpenNotes the notes written about one exercise.
  * @param onOpenSettings settings, which is reached from here rather than from a
  *   sixth tab.
+ * @param onOpenNotes the notes written about one exercise, from its progress.
  */
 fun NavGraphBuilder.dashboardSection(
     navController: NavController,
@@ -59,22 +58,21 @@ fun NavGraphBuilder.dashboardSection(
 ) {
     // Single-top: a double tap on a row would otherwise stack the same screen
     // twice, and the back arrow would appear not to work.
-    val openLift = { id: ExerciseId, range: ProgressRange ->
-        navController.navigate(LiftProgressRoute(id.value, range)) { launchSingleTop = true }
+    val openLift = { id: ExerciseId, exerciseOnly: Boolean ->
+        navController.navigate(LiftProgressRoute(id.value, exerciseOnly)) { launchSingleTop = true }
     }
 
     composable<DashboardRoute> {
         DashboardScreen(
-            onOpenNotes = onOpenNotes,
             onOpenSettings = onOpenSettings,
             onOpenProgress = { navController.navigate(ProgressRoute) { launchSingleTop = true } },
-            onOpenLift = { openLift(it, ProgressRange.THREE_MONTHS) },
         )
     }
     composable<ProgressRoute> {
         ProgressScreen(onBack = { navController.popBackStack() }, onOpenLift = openLift)
     }
-    composable<LiftProgressRoute> {
-        LiftProgressScreen(onBack = { navController.popBackStack() })
+    composable<LiftProgressRoute> { entry ->
+        val exercise = ExerciseId(entry.toRoute<LiftProgressRoute>().exerciseId)
+        LiftProgressScreen(onBack = { navController.popBackStack() }, onOpenNotes = { onOpenNotes(exercise) })
     }
 }

@@ -1,7 +1,7 @@
 package dev.xrob0t.base.core.model
 
 /**
- * How much work a muscle is getting per week, and whether it is working.
+ * How much work a muscle is getting per week, and whether it is enough.
  *
  * Hard sets rather than volume load. Tonnage is the metric every tracker leads
  * with because it is easy to compute and always goes up; it tracks neither size
@@ -13,8 +13,6 @@ data class MuscleVolume(
     val muscle: Muscle,
     /** Weighted: a primary muscle counts one set, a secondary one half. */
     val setsPerWeek: Double,
-    /** Fractional strength change over the window, null when there is nothing to compare. */
-    val strengthTrend: Double?,
 ) {
     /**
      * Where this muscle sits against the target range.
@@ -86,24 +84,10 @@ data class MuscleVolume(
  * on the chart, and a muscle that vanishes when it is neglected is a chart that
  * hides exactly what it exists to show.
  */
-fun TrainingHistory.muscleVolume(
-    window: TrainingWindow,
-    /**
-     * The progress for the same window, which the caller has usually already
-     * computed. Passed in rather than recomputed: fitting a strength curve per
-     * exercise is the most expensive thing on the dashboard, and doing it twice
-     * for one screen is pure waste. The default keeps the function usable on its
-     * own, which is how the tests call it.
-     */
-    progress: List<ExerciseProgress> = progressIn(window),
-): List<MuscleVolume> {
-    val trends = progress.trendsByMuscle()
-    val counted = mutableMapOf<Muscle, Double>()
-
-    setsIn(window).forEach { set ->
-        set.exercise.primaryMuscles.forEach { counted.merge(it, 1.0, Double::plus) }
-        set.exercise.secondaryMuscles.forEach { counted.merge(it, MuscleVolume.SECONDARY_WEIGHT, Double::plus) }
-    }
+fun TrainingHistory.muscleVolume(window: TrainingWindow): List<MuscleVolume> {
+    // Hard sets only, by the same rule as the weekly dose, so the two never
+    // disagree about how much a muscle got.
+    val counted = setsIn(window).filter(LoggedSet::isHard).perMuscle()
 
     // Divided by the weeks the log actually covers, not the width of the chip.
     // A user three days in was having their sets divided by twelve and being told
@@ -111,7 +95,7 @@ fun TrainingHistory.muscleVolume(
     val elapsed = elapsedWeeksIn(window)
 
     return Muscle.entries
-        .map { MuscleVolume(it, counted[it].orZero() / elapsed, trends[it]) }
+        .map { MuscleVolume(it, (counted[it] ?: 0.0) / elapsed) }
         .sortedByDescending(MuscleVolume::setsPerWeek)
 }
 
@@ -127,5 +111,3 @@ private fun TrainingHistory.elapsedWeeksIn(window: TrainingWindow): Double {
     val span = (window.untilUtcMillis - first).toDouble() / TrainingWindow.WEEK_MILLIS
     return span.coerceIn(1.0, window.weeks)
 }
-
-private fun Double?.orZero(): Double = this ?: 0.0

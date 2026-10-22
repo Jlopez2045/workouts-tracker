@@ -135,12 +135,12 @@ class ConsistencyTest {
         assertEquals(4.0, TrainingWindow(0, 4 * TrainingWindow.WEEK_MILLIS).weeks, EPSILON)
     }
 
+    /** Half-open, so consecutive windows tile without counting the boundary set twice. */
     @Test
-    fun `halves tile the window without overlapping`() {
-        val (before, after) = TrainingWindow(0, 100).halves()
+    fun `a window holds its start and not its end`() {
+        val window = TrainingWindow(0, 100)
 
-        assertEquals(before.untilUtcMillis, after.fromUtcMillis)
-        assertFalse(50L in before)
-        assertTrue(50L in after)
+        assertTrue(0L in window)
+        assertFalse(100L in window)
     }
 }

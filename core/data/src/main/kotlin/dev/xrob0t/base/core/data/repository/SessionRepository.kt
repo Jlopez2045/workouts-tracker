@@ -157,6 +157,8 @@ class DefaultSessionRepository @Inject constructor(
             resultSeconds = result.seconds,
             resultGrams = result.weight?.value,
             resultRir = result.rir,
+            calibrationStopReps = result.calibration?.stopReps,
+            calibrationPredictedRir = result.calibration?.predictedRir,
             completedAtUtcMillis = result.completedAtUtcMillis,
             isSkipped = false,
         )
@@ -171,6 +173,8 @@ class DefaultSessionRepository @Inject constructor(
             resultSeconds = null,
             resultGrams = null,
             resultRir = null,
+            calibrationStopReps = null,
+            calibrationPredictedRir = null,
             completedAtUtcMillis = null,
             restActualSeconds = null,
             isSkipped = false,

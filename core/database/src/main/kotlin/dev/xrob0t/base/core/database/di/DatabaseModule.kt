@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.xrob0t.base.core.database.MIGRATION_10_11
 import dev.xrob0t.base.core.database.MIGRATION_11_12
+import dev.xrob0t.base.core.database.MIGRATION_12_13
 import dev.xrob0t.base.core.database.MIGRATION_1_2
 import dev.xrob0t.base.core.database.MIGRATION_2_3
 import dev.xrob0t.base.core.database.MIGRATION_3_4
@@ -51,6 +52,7 @@ object DatabaseModule {
             MIGRATION_9_10,
             MIGRATION_10_11,
             MIGRATION_11_12,
+            MIGRATION_12_13,
         )
         // No fallbackToDestructiveMigration. This database holds training
         // history that exists nowhere else; a missing migration must crash

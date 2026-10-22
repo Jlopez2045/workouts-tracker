@@ -196,16 +196,13 @@ private fun MonthSessions(uiState: HistoryUiState, onOpen: (SessionId) -> Unit, 
 
 @Composable
 private fun MonthSeparator(month: YearMonth, sessions: List<WorkoutSession>) {
-    val volume = sessions.sumOf(WorkoutSession::volumeLoad) / GRAMS_PER_KG
-
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp)) {
         Eyebrow(month.label())
+        // A count, not tonnage: total weight moved falls at every successful
+        // load step of double progression, so a month that went well could read
+        // as a month that went backwards.
         Text(
-            text = stringResource(
-                R.string.history_month_summary,
-                pluralStringResource(R.plurals.history_workouts, sessions.size, sessions.size),
-                volume.toString(),
-            ),
+            text = pluralStringResource(R.plurals.history_workouts, sessions.size, sessions.size),
             style = NumberStyleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -236,13 +233,6 @@ private fun SessionRow(session: WorkoutSession, onOpen: () -> Unit, onDelete: ()
                 style = NumberStyleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (session.volumeLoad > 0) {
-                Text(
-                    text = stringResource(R.string.history_volume, (session.volumeLoad / GRAMS_PER_KG).toString()),
-                    style = NumberStyleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
 
         IconButton(onClick = onDelete, modifier = Modifier.testTag("history:delete")) {
@@ -295,6 +285,5 @@ private const val MONTH_PATTERN = "MMM"
 private const val MONTH_YEAR_PATTERN = "MMM yyyy"
 
 private const val PERCENT = 100
-private const val GRAMS_PER_KG = 1_000
 private const val COUNT_ALPHA = 0.7f
 private const val DELETE_ICON = 18

@@ -12,6 +12,7 @@ import dev.xrob0t.base.core.model.Muscle
 import dev.xrob0t.base.core.model.StandardRevision
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -62,6 +63,9 @@ class FakeExerciseRepository : ExerciseRepository {
 
     override fun observeStandardHistory(id: ExerciseId): Flow<DataResult<List<StandardRevision>>> =
         MutableStateFlow(DataResult.Success(standardHistory))
+
+    override fun observeStandardChanges(): Flow<DataResult<Map<ExerciseId, List<Long>>>> =
+        flowOf(DataResult.Success(emptyMap()))
 
     override suspend fun save(draft: ExerciseDraft): DataResult<ExerciseId> {
         lastSavedDraft = draft

@@ -23,6 +23,7 @@ import dev.xrob0t.base.core.model.WorkSetType
 import dev.xrob0t.base.core.model.WorkoutSession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -102,6 +103,9 @@ class FakeExerciseRepository(private val exercises: List<Exercise>) : ExerciseRe
 
     override fun observeStandardHistory(id: ExerciseId): Flow<DataResult<List<StandardRevision>>> =
         throw NotImplementedError()
+
+    override fun observeStandardChanges(): Flow<DataResult<Map<ExerciseId, List<Long>>>> =
+        flowOf(DataResult.Success(emptyMap()))
 
     override suspend fun save(draft: ExerciseDraft): DataResult<ExerciseId> = throw NotImplementedError()
 

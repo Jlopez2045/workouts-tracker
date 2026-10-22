@@ -56,10 +56,12 @@ internal object Fixture {
         atUtcMillis: Long = RECENT,
         skipped: Boolean = false,
         swappedFrom: ExerciseId = exercise.id,
+        block: Int = 0,
+        calibration: Calibration? = null,
     ): SessionStep.Work = SessionStep.Work.fromStorage(
         id = SessionStepId(position + 1L),
         position = position,
-        blockIndex = 0,
+        blockIndex = block,
         round = 1,
         exerciseId = exercise.id,
         prescribedExerciseId = swappedFrom,
@@ -74,6 +76,7 @@ internal object Fixture {
                 weight = kilos?.let { Grams((it * Grams.GRAMS_PER_KG).toLong()) },
                 rir = rir,
                 completedAtUtcMillis = atUtcMillis,
+                calibration = calibration,
             )
         },
         isSkipped = skipped,
@@ -99,16 +102,21 @@ internal object Fixture {
         startedAtUtcMillis: Long = RECENT,
         finished: Boolean = true,
         id: Long = 1L,
+        routine: Long? = 1L,
+        routineName: String = "Push A",
     ): WorkoutSession = WorkoutSession.fromStorage(
         id = SessionId(id),
-        routineId = RoutineId(1L),
-        routineName = "Push A",
+        routineId = routine?.let(::RoutineId),
+        routineName = routineName,
         startedAtUtcMillis = startedAtUtcMillis,
         finishedAtUtcMillis = if (finished) startedAtUtcMillis + 3_600_000 else null,
         notes = "",
         steps = steps,
     )
 
-    fun history(sessions: List<WorkoutSession>, exercises: List<Exercise>): TrainingHistory =
-        TrainingHistory(sessions, exercises.associateBy(Exercise::id))
+    fun history(
+        sessions: List<WorkoutSession>,
+        exercises: List<Exercise>,
+        changes: Map<ExerciseId, List<Long>> = emptyMap(),
+    ): TrainingHistory = TrainingHistory(sessions, exercises.associateBy(Exercise::id), changes)
 }

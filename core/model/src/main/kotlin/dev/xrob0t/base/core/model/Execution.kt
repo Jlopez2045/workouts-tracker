@@ -76,7 +76,7 @@ fun TrainingHistory.effortIn(window: TrainingWindow): List<EffortPoint> =
     setsIn(window).groupBy { (it.atUtcMillis - window.fromUtcMillis) / TrainingWindow.WEEK_MILLIS }
         .toSortedMap()
         .mapNotNull { (week, sets) ->
-            val logged = sets.mapNotNull { it.result.rir }.median() ?: return@mapNotNull null
+            val logged = sets.mapNotNull { it.result.rirAtStop }.median() ?: return@mapNotNull null
             EffortPoint(
                 weekIndex = week.toInt(),
                 loggedRir = logged,

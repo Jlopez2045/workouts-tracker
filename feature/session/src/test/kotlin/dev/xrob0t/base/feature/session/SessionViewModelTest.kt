@@ -2,12 +2,17 @@ package dev.xrob0t.base.feature.session
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import dev.xrob0t.base.core.data.repository.TrainingHistoryRepository
+import dev.xrob0t.base.core.model.DataResult
 import dev.xrob0t.base.core.model.EffortTarget
 import dev.xrob0t.base.core.model.ExerciseId
 import dev.xrob0t.base.core.model.Grams
 import dev.xrob0t.base.core.model.ProgressionReadiness
 import dev.xrob0t.base.core.model.SessionStepId
+import dev.xrob0t.base.core.model.TrainingHistory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -46,10 +51,18 @@ class SessionViewModelTest {
         ),
     )
 
+    private val history = object : TrainingHistoryRepository {
+        override fun observeHistory() =
+            MutableStateFlow<DataResult<TrainingHistory>>(DataResult.Success(TrainingHistory(emptyList(), emptyMap())))
+    }
+
     private fun viewModel() = SessionViewModel(
         sessions = sessions,
         exercises = exercises,
+        history = history,
         clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
+        zone = ZoneOffset.UTC,
+        dispatcher = Dispatchers.Main,
         savedStateHandle = SavedStateHandle(mapOf("sessionId" to SESSION_ID)),
     )
 

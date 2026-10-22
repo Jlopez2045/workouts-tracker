@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -17,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -30,15 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.xrob0t.base.core.designsystem.component.EmptyState
-import dev.xrob0t.base.core.model.ExerciseId
+import dev.xrob0t.base.feature.dashboard.component.BreadthCard
 import dev.xrob0t.base.feature.dashboard.component.ConsistencyCard
 import dev.xrob0t.base.feature.dashboard.component.EffortCard
 import dev.xrob0t.base.feature.dashboard.component.ExecutionCard
-import dev.xrob0t.base.feature.dashboard.component.MomentumCard
 import dev.xrob0t.base.feature.dashboard.component.MuscleCard
 import dev.xrob0t.base.feature.dashboard.component.ProgressionCard
-import dev.xrob0t.base.feature.dashboard.component.RecordsCard
-import dev.xrob0t.base.feature.dashboard.component.StrengthCard
 import dev.xrob0t.base.feature.dashboard.component.WeekCard
 
 /**
@@ -47,26 +46,29 @@ import dev.xrob0t.base.feature.dashboard.component.WeekCard
  *
  * The card order is frequency of need, not order of derivation. The two
  * questions that change what you do next lead: am I training each muscle enough,
- * and are the lifts moving. Then the three that explain a bad answer to those —
+ * and is the programme working. Then the three that explain a bad answer to those —
  * how faithfully the plan was followed, how hard it felt, whether you showed up.
  * Then the week's raw counts, which the user already knows and is only here for
- * context. Records last, a reward rather than a decision.
+ * context.
+ *
+ * No records card, and no lift-by-lift change over the range. A single session's
+ * best is the noisiest number in the log, and a four-week change in one lift is
+ * mostly noise too — the programme verdict and the Progress screen compare blocks
+ * of sessions against their noise instead.
  *
  * An earlier version led with the counts on the grounds that everything after
  * them is an interpretation. True, and beside the point: nobody opens a training
  * dashboard to find out how many sessions they did this week.
  *
  * **The range does not reach every card.** This week is this week, the calendar
- * is a fixed quarter, and records are all-time — each says so. Cards with nothing
- * to say are absent rather than empty.
+ * is a fixed quarter, and the programme verdict compares its own blocks — each
+ * says so. Cards with nothing to say are absent rather than empty.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
-    onOpenNotes: (ExerciseId) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenProgress: () -> Unit,
-    onOpenLift: (ExerciseId) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
@@ -113,9 +115,7 @@ fun DashboardScreen(
                 else -> DashboardCards(
                     uiState = uiState,
                     onRangeChange = viewModel::onRangeChange,
-                    onOpenNotes = onOpenNotes,
                     onOpenProgress = onOpenProgress,
-                    onOpenLift = onOpenLift,
                 )
             }
         }
@@ -126,9 +126,7 @@ fun DashboardScreen(
 private fun DashboardCards(
     uiState: DashboardUiState,
     onRangeChange: (DashboardRange) -> Unit,
-    onOpenNotes: (ExerciseId) -> Unit,
     onOpenProgress: () -> Unit,
-    onOpenLift: (ExerciseId) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("dashboard:cards"),
@@ -146,20 +144,16 @@ private fun DashboardCards(
             item("muscles") { MuscleCard(uiState.muscles) }
         }
 
-        if (uiState.headline.isNotEmpty()) {
-            item("momentum") {
-                MomentumCard(
-                    progress = uiState.headline,
-                    notesFor = { uiState.notesFor(it.exercise.id) },
-                    onOpenNotes = { onOpenNotes(it.exercise.id) },
-                    onOpenLift = { onOpenLift(it.exercise.id) },
-                )
+        // Right under the dose: that card says whether the work happened, this one
+        // whether it is working — and opens every series behind the answer.
+        item("breadth") {
+            BreadthCard(uiState.breadth, Modifier.testTag("dashboard:breadth")) {
+                TextButton(onClick = onOpenProgress, modifier = Modifier.testTag("dashboard:progress")) {
+                    Text(stringResource(R.string.breadth_open_progress))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
             }
         }
-
-        // Right under momentum: that card says which lifts are moving, this one
-        // whether the whole thing is — and opens every lift's own chart.
-        item("strength") { StrengthCard(uiState.strength, uiState.strengthTrend, onOpenProgress) }
 
         uiState.execution?.takeIf { !it.isEmpty }?.let { execution ->
             item("execution") { ExecutionCard(execution) }
@@ -173,10 +167,6 @@ private fun DashboardCards(
 
         uiState.consistency?.let { consistency ->
             item("consistency") { ConsistencyCard(consistency) }
-        }
-
-        if (uiState.records.isNotEmpty()) {
-            item("records") { RecordsCard(uiState.records, uiState.zone) }
         }
     }
 }

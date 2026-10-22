@@ -8,18 +8,19 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.xrob0t.base.core.data.di.DefaultDispatcher
 import dev.xrob0t.base.core.data.repository.TrainingHistoryRepository
+import dev.xrob0t.base.core.model.Breadth
+import dev.xrob0t.base.core.model.CalibrationSummary
 import dev.xrob0t.base.core.model.DataError
 import dev.xrob0t.base.core.model.DataResult
-import dev.xrob0t.base.core.model.Exercise
 import dev.xrob0t.base.core.model.ExerciseId
-import dev.xrob0t.base.core.model.Grams
-import dev.xrob0t.base.core.model.LiftDay
-import dev.xrob0t.base.core.model.LiftMetric
-import dev.xrob0t.base.core.model.LiftTimeline
+import dev.xrob0t.base.core.model.Pattern
+import dev.xrob0t.base.core.model.Series
+import dev.xrob0t.base.core.model.SeriesScope
+import dev.xrob0t.base.core.model.Slot
 import dev.xrob0t.base.core.model.TrainingHistory
-import dev.xrob0t.base.core.model.Trend
-import dev.xrob0t.base.core.model.TrendPoint
-import dev.xrob0t.base.core.model.liftTimeline
+import dev.xrob0t.base.core.model.active
+import dev.xrob0t.base.core.model.patternsOf
+import dev.xrob0t.base.core.model.series
 import dev.xrob0t.base.feature.dashboard.LiftProgressRoute
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,56 +35,30 @@ import javax.inject.Inject
 @Immutable
 data class LiftProgressUiState(
     val name: String = "",
-    val range: ProgressRange = ProgressRange.THREE_MONTHS,
-    /** The metric on screen — the one chosen, when this lift has it, else the lift's own best. */
-    val metric: LiftMetric = LiftMetric.ESTIMATED_MAX,
-    /** Null when the lift was not trained in the range. */
-    val timeline: LiftTimeline? = null,
-    val trend: Trend = Trend.NONE,
-    /** The smallest step the equipment allows — what "add weight" means for this lift. */
-    val weightStep: Grams = Exercise.DEFAULT_WEIGHT_STEP,
+    /** One line pooling every slot and card — see [SeriesScope.EXERCISE]. */
+    val exerciseOnly: Boolean = false,
+    /** The exercise's series still in the programme, most recently trained first. */
+    val active: List<SeriesPanel> = emptyList(),
+    /** Its series that ended — a slot moved, a card revised, or the lift dropped. Newest first. */
+    val earlier: List<SeriesPanel> = emptyList(),
+    /** Changed too often to judge: said once, above every series, because it is about all of them. */
+    val churn: Pattern.Churn? = null,
     val isLoading: Boolean = true,
     val error: DataError? = null,
 ) {
-    val metrics: List<LiftMetric> get() = timeline?.metrics.orEmpty()
-
-    /** The days with a value on [metric], oldest first — the chart. */
-    val points: List<TrendPoint> = timeline?.points(metric).orEmpty()
-
-    /** The highest point of the range — first reached, so a repeat does not steal the date. */
-    val best: TrendPoint? = points.maxByOrNull(TrendPoint::value)
-
-    /** Newest first — the session log reads back from today. */
-    val log: List<LogEntry> = points.zip(timeline?.days?.filter { it.valueOf(metric) != null }.orEmpty())
-        .mapIndexed { index, (point, day) ->
-            LogEntry(
-                day = day,
-                value = point.value,
-                change = points.getOrNull(index - 1)?.let { point.value - it.value },
-                isBest = point.date == best?.date,
-            )
-        }
-        .reversed()
-
-    val isEmpty: Boolean get() = !isLoading && error == null && points.isEmpty()
+    val isEmpty: Boolean get() = !isLoading && error == null && active.isEmpty() && earlier.isEmpty()
 }
 
-/** One row of the session log: the day, its value on the metric shown, and how that compares. */
+/** One series and what the log says about it. */
 @Immutable
-data class LogEntry(
-    val day: LiftDay,
-    val value: Double,
-    /** Against the session before; null for the first in the range, which has nothing to compare with. */
-    val change: Double?,
-    val isBest: Boolean,
-)
+data class SeriesPanel(val series: Series, val patterns: List<Pattern> = emptyList())
 
 /**
- * One lift's progress, in whichever of its measures the lifter wants to see.
+ * One exercise, series by series.
  *
- * The range and metric live in [SavedStateHandle] for the reason the list's
- * filters do: coming back from the system's process kill to a different chart
- * than the one left is the kind of small betrayal that makes an app feel flaky.
+ * An exercise is not one line here unless asked for. The same lift in two slots,
+ * or before and after its card was revised, is two measurements (Part XVIII §B.1),
+ * and drawing them as one line can draw the change of slot as progress or regression.
  */
 @HiltViewModel
 class LiftProgressViewModel @Inject constructor(
@@ -95,51 +70,68 @@ class LiftProgressViewModel @Inject constructor(
 ) : ViewModel() {
     private val route = savedState.toRoute<LiftProgressRoute>()
     private val id = ExerciseId(route.exerciseId)
-    private val range = savedState.getStateFlow(KEY_RANGE, route.range)
-    private val metric = savedState.getStateFlow<LiftMetric?>(KEY_METRIC, null)
 
-    val uiState: StateFlow<LiftProgressUiState> = combine(history.observeHistory(), range, metric, ::stateOf)
+    // Starts as the board was drawn; a flip here is this screen's own.
+    private val exerciseOnly = savedState.getStateFlow(KEY_EXERCISE_ONLY, route.exerciseOnly)
+
+    val uiState: StateFlow<LiftProgressUiState> = combine(history.observeHistory(), exerciseOnly, ::stateOf)
         .flowOn(dispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LiftProgressUiState())
 
-    fun onRangeChange(value: ProgressRange) {
-        savedState[KEY_RANGE] = value
+    fun onExerciseOnlyChange(value: Boolean) {
+        savedState[KEY_EXERCISE_ONLY] = value
     }
 
-    fun onMetricChange(value: LiftMetric) {
-        savedState[KEY_METRIC] = value
-    }
-
-    private fun stateOf(result: DataResult<TrainingHistory>, range: ProgressRange, chosen: LiftMetric?) =
+    private fun stateOf(result: DataResult<TrainingHistory>, exerciseOnly: Boolean): LiftProgressUiState =
         when (result) {
-            is DataResult.Failure -> LiftProgressUiState(range = range, isLoading = false, error = result.error)
-            is DataResult.Success -> result.data.stateFor(range, chosen)
+            is DataResult.Failure -> LiftProgressUiState(isLoading = false, error = result.error)
+            is DataResult.Success -> result.data.liftProgress(id, clock.millis(), zone, exerciseOnly)
         }
-
-    private fun TrainingHistory.stateFor(range: ProgressRange, chosen: LiftMetric?): LiftProgressUiState {
-        val timeline = liftTimeline(id, range.window(this, clock.millis()), zone)
-        // A choice survives a range change when it can: someone reading volume
-        // who widens the range wants more volume, not a jump back to the max.
-        val metric = chosen?.takeIf { timeline?.metrics?.contains(it) == true }
-            ?: timeline?.primary
-            ?: LiftMetric.ESTIMATED_MAX
-
-        return LiftProgressUiState(
-            name = namesById()[id].orEmpty(),
-            range = range,
-            metric = metric,
-            timeline = timeline,
-            trend = timeline?.trend(metric) ?: Trend.NONE,
-            weightStep = timeline?.exercise?.effectiveWeightStep ?: Exercise.DEFAULT_WEIGHT_STEP,
-            isLoading = false,
-        )
-    }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
-
-        // Not "range": the route's own argument is already saved under that name.
-        const val KEY_RANGE = "chosenRange"
-        const val KEY_METRIC = "chosenMetric"
+        const val KEY_EXERCISE_ONLY = "exerciseOnly"
     }
 }
+
+/**
+ * One exercise's series at [nowUtcMillis], split into those still trained and those
+ * that ended — or, [exerciseOnly], one line pooling them all.
+ *
+ * Findings are always judged per slot, as [ProgressViewModel] explains; the one
+ * pooled line carries every slot's.
+ */
+internal fun TrainingHistory.liftProgress(
+    id: ExerciseId,
+    nowUtcMillis: Long,
+    zone: ZoneId,
+    exerciseOnly: Boolean = false,
+): LiftProgressUiState {
+    val all = series(zone)
+    val mine = all.of(id)
+    // Against the whole programme's breadth: a lone decline is lone only next to everything else.
+    val breadth = Breadth.of(all.active(nowUtcMillis))
+    val patterns = patternsOf(mine.active(nowUtcMillis), mine, breadth, CalibrationSummary(emptyList()))
+    val findings = patterns.filter { it.series != null }
+    val lines = if (exerciseOnly) series(zone, SeriesScope.EXERCISE).of(id) else mine
+    val currentKeys = lines.active(nowUtcMillis).map { it.key }.toSet()
+    val (active, earlier) = lines.partition { it.key in currentKeys }
+
+    return LiftProgressUiState(
+        name = mine.firstOrNull()?.exercise?.name ?: namesById()[id].orEmpty(),
+        exerciseOnly = exerciseOnly,
+        active = active.map { line ->
+            SeriesPanel(line, findings.filter { exerciseOnly || it.series?.key == line.key })
+        },
+        earlier = earlier.map(::SeriesPanel),
+        churn = patterns.filterIsInstance<Pattern.Churn>().firstOrNull(),
+        isLoading = false,
+    )
+}
+
+/** [id]'s series, most recently trained first. */
+private fun List<Series>.of(id: ExerciseId): List<Series> =
+    filter { it.exercise.id == id }.sortedByDescending { it.latest.atUtcMillis }
+
+/** What tells one exercise's series apart: where it sat, and since when. */
+private val Series.key: Pair<Slot?, Long?> get() = slot to openedAtUtcMillis

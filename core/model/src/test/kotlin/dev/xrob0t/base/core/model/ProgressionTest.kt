@@ -26,6 +26,22 @@ class ProgressionTest {
         assertEquals(Grams.ofKilograms(62.5), requireNotNull(readiness.next))
     }
 
+    /** Failure on a calibration set is found on purpose; the set counts where it would have stopped. */
+    @Test
+    fun `a calibration set counts at its stop, not at failure`() {
+        val calibrated = Fixture.work(
+            bench,
+            position = 2,
+            reps = 14,
+            rir = 0.0,
+            kilos = 60.0,
+            effort = EffortTarget.Range(8, 12),
+            calibration = Calibration(stopReps = 10, predictedRir = 2.0),
+        )
+
+        assertFalse(requireNotNull(ProgressionReadiness.of(group(12, 12) + calibrated, step)).isReady)
+    }
+
     /** The point of the rule: beating the top counts, it does not have to be exact. */
     @Test
     fun `going past the top of the range still counts`() {

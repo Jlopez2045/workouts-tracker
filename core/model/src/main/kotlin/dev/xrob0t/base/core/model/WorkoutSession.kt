@@ -67,15 +67,6 @@ data class WorkoutSession internal constructor(
     val adherence: Float
         get() = if (plannedSets == 0) 0f else completedSets.toFloat() / plannedSets
 
-    /** Volume load in grams × reps, warm-ups excluded. */
-    val volumeLoad: Long
-        get() = workSteps
-            .filter { it.type.countsTowardVolume }
-            .sumOf { step ->
-                val result = step.result
-                if (result?.weight == null || result.reps == null) 0L else result.weight.value * result.reps
-            }
-
     /**
      * How to find what this set was last done at.
      *
@@ -288,4 +279,23 @@ data class SetResult(
     val weight: Grams? = null,
     val rir: Double? = null,
     val completedAtUtcMillis: Long,
-)
+    /** Present on a set taken past the usual stop to real failure, to check the lifter's own RIR. */
+    val calibration: Calibration? = null,
+) {
+    init {
+        require(calibration == null || (reps ?: 0) >= calibration.stopReps) {
+            "A calibration set cannot end before the point it was meant to stop at."
+        }
+    }
+
+    /**
+     * The reps the set counts for in double progression: where it stopped, or on
+     * a calibration set where it would have. The reps past that point were found
+     * by going to failure on purpose — counting them would top a range, raise the
+     * load and prefill next week's set with a number never meant to be repeated.
+     */
+    val repsAtStop: Int? get() = calibration?.stopReps ?: reps
+
+    /** The effort at that stop: on a calibration set the reserve predicted there, not the zero failure left. */
+    val rirAtStop: Double? get() = calibration?.predictedRir ?: rir
+}

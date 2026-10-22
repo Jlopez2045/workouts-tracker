@@ -1,5 +1,6 @@
 package dev.xrob0t.base.core.database.entity
 
+import dev.xrob0t.base.core.model.Calibration
 import dev.xrob0t.base.core.model.EffortTarget
 import dev.xrob0t.base.core.model.ExerciseId
 import dev.xrob0t.base.core.model.Grams
@@ -65,6 +66,7 @@ private fun SessionStepEntity.toResult(): SetResult? = completedAtUtcMillis?.let
         weight = resultGrams?.let(::Grams),
         rir = resultRir,
         completedAtUtcMillis = at,
+        calibration = Calibration.fromStorage(calibrationStopReps, calibrationPredictedRir, resultReps),
     )
 }
 
@@ -127,6 +129,8 @@ fun SessionStep.toEntity(sessionId: Long): SessionStepEntity {
                     resultSeconds = result?.seconds,
                     resultGrams = result?.weight?.value,
                     resultRir = result?.rir,
+                    calibrationStopReps = result?.calibration?.stopReps,
+                    calibrationPredictedRir = result?.calibration?.predictedRir,
                     completedAtUtcMillis = result?.completedAtUtcMillis,
                 )
                 .withEffort(effort)

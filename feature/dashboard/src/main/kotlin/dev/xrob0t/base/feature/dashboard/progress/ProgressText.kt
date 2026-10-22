@@ -4,86 +4,33 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import dev.xrob0t.base.core.designsystem.component.asFineChange
 import dev.xrob0t.base.core.designsystem.component.short
-import dev.xrob0t.base.core.model.Grams
-import dev.xrob0t.base.core.model.LiftMetric
-import dev.xrob0t.base.core.model.Trend
+import dev.xrob0t.base.core.model.BreadthVerdict
+import dev.xrob0t.base.core.model.Exercise
+import dev.xrob0t.base.core.model.Pattern
+import dev.xrob0t.base.core.model.Reading
+import dev.xrob0t.base.core.model.Series
+import dev.xrob0t.base.core.model.Verdict
 import dev.xrob0t.base.feature.dashboard.R
-import dev.xrob0t.base.feature.dashboard.asWhole
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.math.sign
 
-// How the progress screens write their numbers. One file for the same reason
-// DashboardFormat is one file: a weight printed two ways on two screens is a
-// weight the user has to stop and reconcile.
+// How the progress screens put things into words. One file, so a verdict or a
+// series is named the same way on the board, the lift screen and the dashboard.
 
-/** A value on this metric's scale, with its unit: "107.5 kg", "12 reps", "4,820 kg × reps". */
-@Composable
-internal fun LiftMetric.format(value: Double): String = when (this) {
-    LiftMetric.ESTIMATED_MAX, LiftMetric.HEAVIEST -> stringResource(R.string.dashboard_kilos, value.kilos())
-    LiftMetric.REPS -> pluralStringResource(R.plurals.lift_reps_value, value.roundToInt(), value.roundToInt())
-    LiftMetric.VOLUME -> stringResource(R.string.lift_volume_value, value.asWhole())
-}
-
-/** The bare number for an axis tick — the unit is in the headline above it. */
-internal fun LiftMetric.axis(value: Double): String = when (this) {
-    LiftMetric.ESTIMATED_MAX, LiftMetric.HEAVIEST -> value.kilos()
-    LiftMetric.REPS -> value.roundToInt().toString()
-    LiftMetric.VOLUME -> value.asWhole()
-}
-
-/** The finest axis step [axis] can print distinctly: half kilos, whole reps. */
-internal val LiftMetric.axisStep: Double
-    get() = when (this) {
-        LiftMetric.ESTIMATED_MAX, LiftMetric.HEAVIEST -> HALF_KILO
-        LiftMetric.REPS, LiftMetric.VOLUME -> 1.0
-    }
-
-/**
- * -1, 0 or 1: the sign a change is *shown* with.
- *
- * Zero when it rounds to nothing at this metric's precision, so the sign printed
- * and the colour beside it come from one rule — the bug
- * [dev.xrob0t.base.feature.dashboard.asChange] documents,
- * where the two were decided separately and disagreed.
- */
-@Composable
-internal fun LiftMetric.signOf(change: Double): Int = if (format(abs(change)) == format(0.0)) 0 else change.sign.toInt()
-
-/** A change on this metric's scale, signed and with its unit: "+2.5 kg", "-1 rep", "≈0 kg". */
-@Composable
-internal fun LiftMetric.formatChange(value: Double): String {
-    val magnitude = format(abs(value))
-    return when (signOf(value)) {
-        0 -> "≈$magnitude"
-        1 -> "+$magnitude"
-        else -> "-$magnitude"
-    }
+@StringRes
+internal fun Verdict.labelRes(): Int = when (this) {
+    Verdict.UP -> R.string.verdict_up
+    Verdict.FLAT -> R.string.verdict_flat
+    Verdict.DOWN -> R.string.verdict_down
+    Verdict.TOO_EARLY -> R.string.verdict_too_early
 }
 
 @StringRes
-internal fun LiftMetric.labelRes(): Int = when (this) {
-    LiftMetric.ESTIMATED_MAX -> R.string.lift_metric_estimated_max
-    LiftMetric.HEAVIEST -> R.string.lift_metric_heaviest
-    LiftMetric.REPS -> R.string.lift_metric_reps
-    LiftMetric.VOLUME -> R.string.lift_metric_volume
-}
-
-@StringRes
-internal fun LiftMetric.explainerRes(): Int = when (this) {
-    LiftMetric.ESTIMATED_MAX -> R.string.lift_explain_estimated_max
-    LiftMetric.HEAVIEST -> R.string.lift_explain_heaviest
-    LiftMetric.REPS -> R.string.lift_explain_reps
-    LiftMetric.VOLUME -> R.string.lift_explain_volume
-}
-
-@StringRes
-internal fun Trend.Direction.labelRes(): Int = when (this) {
-    Trend.Direction.UP -> R.string.progress_direction_up
-    Trend.Direction.FLAT -> R.string.progress_direction_flat
-    Trend.Direction.DOWN -> R.string.progress_direction_down
-    Trend.Direction.TOO_EARLY -> R.string.progress_direction_too_early
+internal fun BreadthVerdict.labelRes(): Int = when (this) {
+    BreadthVerdict.PROGRESSING -> R.string.breadth_progressing
+    BreadthVerdict.DECLINING -> R.string.breadth_declining
+    BreadthVerdict.NO_VERDICT -> R.string.breadth_no_verdict
+    BreadthVerdict.TOO_EARLY -> R.string.breadth_too_early
 }
 
 @StringRes
@@ -107,29 +54,124 @@ internal fun ProgressRange.spokenRes(): Int = when (this) {
 
 @StringRes
 internal fun LiftSort.labelRes(): Int = when (this) {
-    LiftSort.MOST_TRAINED -> R.string.progress_sort_most_trained
-    LiftSort.FASTEST -> R.string.progress_sort_fastest
-    LiftSort.SLOWEST -> R.string.progress_sort_slowest
-    LiftSort.RECENT -> R.string.progress_sort_recent
+    LiftSort.GAIN -> R.string.progress_sort_gain
+    LiftSort.DROP -> R.string.progress_sort_drop
     LiftSort.NAME -> R.string.progress_sort_name
+    LiftSort.RECENT -> R.string.progress_sort_recent
 }
 
+@StringRes
+internal fun ProgressTab.labelRes(): Int = when (this) {
+    ProgressTab.LIFTS -> R.string.progress_tab_lifts
+    ProgressTab.DOSE -> R.string.progress_tab_dose
+    ProgressTab.EFFORT -> R.string.progress_tab_effort
+    ProgressTab.CONTEXT -> R.string.progress_tab_context
+}
+
+/** "Lower A · slot 4": where the series lives, numbered from one as a lifter counts; or everywhere, pooled. */
+@Composable
+internal fun Series.place(): String =
+    slot?.let { stringResource(R.string.series_place, routineName, it.blockIndex + 1) }
+        ?: stringResource(R.string.series_place_all)
+
+/** The strength index, which reads in kilograms but is not a one-rep max — the label says so. */
+@Composable
+internal fun indexText(value: Double): String = stringResource(R.string.series_index, value.short())
+
 /**
- * A percent-change axis tick: "0%", "+5%", "-5%".
- *
- * Not [dev.xrob0t.base.feature.dashboard.asChange], whose "≈0%" is the right
- * thing to say about a measured change and the wrong thing to print beside the
- * zero gridline.
+ * Where a series stands, in one line: the block comparison when there is one, and
+ * otherwise what it is still waiting for.
  */
-internal fun percentTick(percent: Double): String {
-    val whole = percent.roundToInt()
+@Composable
+internal fun Series.standing(): String {
+    val comparison = comparison
+    val toVerdict = sessionsToVerdict
     return when {
-        whole > 0 -> "+$whole%"
-        whole < 0 -> "-${-whole}%"
-        else -> "0%"
+        comparison != null -> stringResource(
+            R.string.series_comparison,
+            comparison.size,
+            comparison.change.asFineChange(),
+            stringResource(R.string.series_threshold, (comparison.threshold * PERCENT).short()),
+        )
+
+        toVerdict == null -> stringResource(R.string.series_no_index)
+
+        readings.all { it.isSettling } ->
+            stringResource(R.string.series_settling, readings.size, Reading.SETTLING_SESSIONS)
+
+        else -> pluralStringResource(R.plurals.series_to_verdict, toVerdict, toVerdict)
     }
 }
 
-private fun Double.kilos(): String = Grams.ofKilograms(this).short()
+/** A pattern's finding, as a heading. */
+@Composable
+internal fun Pattern.title(): String = when (this) {
+    is Pattern.BroadProgress -> stringResource(R.string.pattern_broad_progress, breadth.up, breadth.counted)
 
-private const val HALF_KILO = 0.5
+    is Pattern.BroadDecline -> stringResource(R.string.pattern_broad_decline, breadth.down, breadth.counted)
+
+    is Pattern.Sawtooth -> pluralStringResource(R.plurals.pattern_sawtooth, steps, series.exercise.name, steps)
+
+    is Pattern.FlatRun ->
+        pluralStringResource(
+            R.plurals.pattern_flat_run,
+            sessions,
+            series.exercise.name,
+            sessions,
+            load.kilograms.short(),
+        )
+
+    is Pattern.JumpedEarly ->
+        pluralStringResource(R.plurals.pattern_jumped_early, firstSetReps, series.exercise.name, firstSetReps, rangeMin)
+
+    is Pattern.JumpOverdue ->
+        pluralStringResource(R.plurals.pattern_jump_overdue, rangeMax, series.exercise.name, rangeMax)
+
+    is Pattern.LoneDecline -> stringResource(R.string.pattern_lone_decline, series.exercise.name, change.asFineChange())
+
+    is Pattern.TooGood -> stringResource(R.string.pattern_too_good, series.exercise.name, change.asFineChange())
+
+    is Pattern.Churn ->
+        pluralStringResource(R.plurals.pattern_churn, weeksBetween.toInt(), exercise.name, weeksBetween.toInt())
+
+    is Pattern.EffortDrift -> stringResource(R.string.pattern_effort_drift, signedReps(meanError))
+}
+
+/** What to do about it — the research's own action for each pattern. */
+@StringRes
+internal fun Pattern.actionRes(): Int = when (this) {
+    is Pattern.BroadProgress, is Pattern.Sawtooth -> R.string.pattern_action_continue
+    is Pattern.BroadDecline -> R.string.pattern_action_deload
+    is Pattern.FlatRun -> R.string.pattern_action_reset
+    is Pattern.JumpedEarly -> R.string.pattern_action_smaller_step
+    is Pattern.JumpOverdue -> R.string.pattern_action_add_load
+    is Pattern.LoneDecline -> R.string.pattern_action_check_exercise
+    is Pattern.TooGood -> R.string.pattern_action_film
+    is Pattern.Churn -> R.string.pattern_action_hold
+    is Pattern.EffortDrift -> R.string.pattern_action_recalibrate
+}
+
+/** The series a pattern is about, when it is about one — so tapping it can open the lift. */
+internal val Pattern.series: Series?
+    get() = when (this) {
+        is Pattern.Sawtooth -> series
+        is Pattern.FlatRun -> series
+        is Pattern.JumpedEarly -> series
+        is Pattern.JumpOverdue -> series
+        is Pattern.LoneDecline -> series
+        is Pattern.TooGood -> series
+        is Pattern.BroadProgress, is Pattern.BroadDecline, is Pattern.Churn, is Pattern.EffortDrift -> null
+    }
+
+/** The exercise a pattern is about, when it is about one — so the finding can open it. */
+internal val Pattern.exercise: Exercise?
+    get() = series?.exercise ?: (this as? Pattern.Churn)?.exercise
+
+/** "+1.3" / "-0.7": an error has a direction, and the direction is the finding. */
+internal fun signedReps(value: Double): String = when {
+    value > 0 -> "+${value.short()}"
+    value < 0 -> "-${(-value).short()}"
+    else -> "0"
+}
+
+private const val PERCENT = 100.0

@@ -30,13 +30,18 @@ class DefaultTrainingHistoryRepository @Inject constructor(
     private val sessions: SessionRepository,
     private val exercises: ExerciseRepository,
 ) : TrainingHistoryRepository {
-    override fun observeHistory(): Flow<DataResult<TrainingHistory>> =
-        combine(sessions.observeHistory(), exercises.observeCatalogue(includeArchived = true), ::joined)
+    override fun observeHistory(): Flow<DataResult<TrainingHistory>> = combine(
+        sessions.observeHistory(),
+        exercises.observeCatalogue(includeArchived = true),
+        exercises.observeStandardChanges(),
+        ::joined,
+    )
 
-    /** Either failure wins; only two successes make a history. */
+    /** Any failure wins; only three successes make a history. */
     private fun joined(
         log: DataResult<List<WorkoutSession>>,
         catalogue: DataResult<List<ExerciseTree>>,
+        changes: DataResult<Map<ExerciseId, List<Long>>>,
     ): DataResult<TrainingHistory> {
         val sessions = when (log) {
             is DataResult.Failure -> return log
@@ -46,8 +51,12 @@ class DefaultTrainingHistoryRepository @Inject constructor(
             is DataResult.Failure -> return catalogue
             is DataResult.Success -> catalogue.data
         }
+        val standardChanges = when (changes) {
+            is DataResult.Failure -> return changes
+            is DataResult.Success -> changes.data
+        }
 
-        return DataResult.Success(TrainingHistory(sessions, exercises.byId()))
+        return DataResult.Success(TrainingHistory(sessions, exercises.byId(), standardChanges))
     }
 }
 

@@ -86,6 +86,11 @@ private fun WorkEditFields(step: SessionStep.Work, draft: SetDraft, weightStep: 
         EditStepper(R.string.session_reps, draft.reps ?: 0, "", 1) {
             actions.onEditDraft { d -> d.plusReps(it) }
         }
+        if (draft.isCalibrating) {
+            EditStepper(R.string.session_failure_reps, draft.failureReps ?: 0, "", 1) {
+                actions.onEditDraft { d -> d.plusFailureReps(it) }
+            }
+        }
     }
 
     WeightStepper(draft, weightStep, actions)

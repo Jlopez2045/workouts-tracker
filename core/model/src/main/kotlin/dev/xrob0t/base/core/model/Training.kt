@@ -11,7 +11,26 @@ package dev.xrob0t.base.core.model
  * adherence is low because it is not over yet, and letting it into the averages
  * would make every statistic dip for an hour and recover.
  */
-class TrainingHistory(sessions: List<WorkoutSession>, internal val exercises: Map<ExerciseId, Exercise>) {
+class TrainingHistory(
+    sessions: List<WorkoutSession>,
+    internal val exercises: Map<ExerciseId, Exercise>,
+    /**
+     * When each exercise's written standard changed, in UTC milliseconds, oldest
+     * first.
+     *
+     * Every change starts a new measurement series (Part XVIII §E.1): the numbers
+     * on either side of it are both valid and not comparable with each other, so
+     * [series] cuts there. Writing a card down, or filling in a field it left
+     * blank, documents what was already being done and is not a change.
+     */
+    val standardChanges: Map<ExerciseId, List<Long>> = emptyMap(),
+) {
+    init {
+        require(standardChanges.values.all { times -> times.zipWithNext().all { (a, b) -> a <= b } }) {
+            "Standard changes run oldest first."
+        }
+    }
+
     /** Oldest first, which is the order every trend below walks in. */
     val sessions: List<WorkoutSession> =
         sessions.filter(WorkoutSession::isFinished).sortedBy(WorkoutSession::startedAtUtcMillis)
@@ -61,8 +80,24 @@ data class LoggedSet(
      * having been taken to failure, which is the *conservative* reading — it
      * yields the lowest strength estimate for the weight on the bar.
      */
-    val repsToFailure: Int? get() = result.reps?.let { reps -> reps + (result.rir ?: 0.0).toInt() }
+    val repsToFailure: Int? get() = result.repsAtStop?.let { reps -> reps + (result.rirAtStop ?: 0.0).toInt() }
+
+    /** Where the set sat: condition 5 of the six — see [Slot]. */
+    val slot: Slot get() = Slot(RoutineRef.of(session.routineId, session.routineName), step.blockIndex)
+
+    /**
+     * Close enough to failure to count as a hard set: four or fewer in reserve,
+     * or none recorded.
+     *
+     * Four, not three: the dose–response analyses count sets to 0–4 in reserve
+     * (Pelland 2026), and the routine's own two documents disagreed on the edge.
+     * An unrecorded effort counts, as it does everywhere else in the log.
+     */
+    val isHard: Boolean get() = (result.rir ?: 0.0) <= HARD_SET_MAX_RIR
 }
+
+/** The most reps in reserve a set can leave and still count toward a muscle's dose. */
+const val HARD_SET_MAX_RIR = 4.0
 
 /**
  * A half-open span of time, `[from, until)`.
@@ -86,18 +121,23 @@ data class TrainingWindow(val fromUtcMillis: Long, val untilUtcMillis: Long) {
 
     operator fun contains(utcMillis: Long): Boolean = utcMillis >= fromUtcMillis && utcMillis < untilUtcMillis
 
-    /** The window split down the middle, for before-and-after comparisons. */
-    fun halves(): Pair<TrainingWindow, TrainingWindow> {
-        val middle = fromUtcMillis + (untilUtcMillis - fromUtcMillis) / 2
-        return TrainingWindow(fromUtcMillis, middle) to TrainingWindow(middle, untilUtcMillis)
-    }
-
     companion object {
         const val WEEK_MILLIS = 7L * 24 * 60 * 60 * 1_000
 
         fun lastWeeks(count: Int, nowUtcMillis: Long): TrainingWindow =
             TrainingWindow(nowUtcMillis - count * WEEK_MILLIS, nowUtcMillis)
     }
+}
+
+/**
+ * From the first session ever logged until now.
+ *
+ * Clamped so a session stamped in the future by a wrong clock yields an empty
+ * window rather than an invalid one.
+ */
+fun TrainingHistory.allTime(nowUtcMillis: Long): TrainingWindow {
+    val first = sessions.firstOrNull()?.startedAtUtcMillis ?: nowUtcMillis
+    return TrainingWindow(minOf(first, nowUtcMillis), nowUtcMillis)
 }
 
 /** The sets inside a window, oldest first. */

@@ -31,6 +31,15 @@ interface ExerciseRepository {
     fun observeStandardHistory(id: ExerciseId): Flow<DataResult<List<StandardRevision>>>
 
     /**
+     * When every exercise's standard changed, oldest first per exercise — see
+     * [dev.xrob0t.base.core.model.changeTimes] for what counts as a change.
+     *
+     * Times only: a revision's content belongs to the editor, but the moment a
+     * change happened is what ends one measurement series and starts the next.
+     */
+    fun observeStandardChanges(): Flow<DataResult<Map<ExerciseId, List<Long>>>>
+
+    /**
      * Validates [draft] and inserts or updates it.
      *
      * Resolves the parent first when the draft is a variant, so the

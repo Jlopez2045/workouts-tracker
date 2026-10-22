@@ -119,6 +119,39 @@ class MigrationTest {
         }
     }
 
+    /** No set logged before calibration existed was one, so null is the true value on every row. */
+    @Test
+    fun migrate12To13_leavesEveryExistingSetUncalibrated() {
+        helper.createDatabase(TEST_DB, 12).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO workout_sessions
+                    (id, routine_id, routine_name, started_at_utc_millis, finished_at_utc_millis, notes)
+                VALUES (1, NULL, 'Upper A', 100, 200, '')
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO session_steps (id, session_id, position, block_index, round, kind, is_skipped, result_reps)
+                VALUES (1, 1, 0, 0, 1, 'WORK', 0, 8)
+                """.trimIndent(),
+            )
+        }
+
+        val migrated = helper.runMigrationsAndValidate(TEST_DB, 13, true, MIGRATION_12_13)
+
+        migrated.use { db ->
+            assertEquals("8", db.oneString("SELECT result_reps FROM session_steps"))
+            assertEquals(
+                "1",
+                db.oneString(
+                    "SELECT COUNT(*) FROM session_steps " +
+                        "WHERE calibration_stop_reps IS NULL AND calibration_predicted_rir IS NULL",
+                ),
+            )
+        }
+    }
+
     private fun SupportSQLiteDatabase.insertExercise(name: String) = execSQL(
         """
         INSERT INTO exercises

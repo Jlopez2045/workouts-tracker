@@ -6,31 +6,46 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.xrob0t.base.core.data.di.DefaultDispatcher
 import dev.xrob0t.base.core.data.repository.ExerciseRepository
 import dev.xrob0t.base.core.data.repository.SessionRepository
+import dev.xrob0t.base.core.data.repository.TrainingHistoryRepository
+import dev.xrob0t.base.core.model.Briefing
+import dev.xrob0t.base.core.model.Calibration
 import dev.xrob0t.base.core.model.DataError
 import dev.xrob0t.base.core.model.DataResult
 import dev.xrob0t.base.core.model.Exercise
+import dev.xrob0t.base.core.model.ExerciseBrief
 import dev.xrob0t.base.core.model.ExerciseId
 import dev.xrob0t.base.core.model.ExerciseStandard
 import dev.xrob0t.base.core.model.Grams
 import dev.xrob0t.base.core.model.ProgressionReadiness
+import dev.xrob0t.base.core.model.RoutineRef
 import dev.xrob0t.base.core.model.SessionId
 import dev.xrob0t.base.core.model.SessionStep
 import dev.xrob0t.base.core.model.SessionStepId
 import dev.xrob0t.base.core.model.SetPosition
 import dev.xrob0t.base.core.model.SetResult
+import dev.xrob0t.base.core.model.Slot
 import dev.xrob0t.base.core.model.WorkSetType
 import dev.xrob0t.base.core.model.WorkoutSession
+import dev.xrob0t.base.core.model.briefing
 import dev.xrob0t.base.core.model.suggest
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Inject
 
 /**
@@ -41,11 +56,58 @@ import javax.inject.Inject
  * it out of the database is what makes the steppers instant.
  */
 @Immutable
-data class SetDraft(val reps: Int?, val weight: Grams?, val seconds: Int?, val rir: Double?) {
-    fun toResult(nowUtcMillis: Long) = SetResult(reps, seconds, weight, rir, nowUtcMillis)
+data class SetDraft(
+    val reps: Int?,
+    val weight: Grams?,
+    val seconds: Int?,
+    val rir: Double?,
+    /**
+     * Where failure came on a calibration set; null on an ordinary one.
+     *
+     * The other fields keep their meaning — [reps] is where the set would have
+     * stopped and [rir] the reps predicted left there — so calibrating adds one
+     * number instead of redefining two. Never below [reps]: failure cannot come
+     * before the stop.
+     */
+    val failureReps: Int? = null,
+) {
+    init {
+        require(failureReps == null || failureReps >= (reps ?: 0)) { "Failure cannot come before the stop." }
+    }
+
+    val isCalibrating: Boolean get() = failureReps != null
+
+    /**
+     * The set as performed. A calibration set records the reps reached at
+     * failure, at no reps in reserve — that is what happened — with the stop and
+     * the prediction kept beside it. Without a prediction there is nothing to
+     * calibrate, but the reps to failure are still what was done.
+     */
+    fun toResult(nowUtcMillis: Long): SetResult = if (failureReps == null) {
+        SetResult(reps, seconds, weight, rir, nowUtcMillis)
+    } else {
+        SetResult(
+            reps = failureReps,
+            seconds = seconds,
+            weight = weight,
+            rir = 0.0,
+            completedAtUtcMillis = nowUtcMillis,
+            calibration = calibration(),
+        )
+    }
+
+    /** On, starting at the failure the prediction implies; off again, an ordinary set. */
+    fun toggleCalibration() = copy(failureReps = if (isCalibrating) null else (reps ?: 0) + (rir ?: 0.0).toInt())
+
+    fun plusFailureReps(delta: Int) = copy(failureReps = ((failureReps ?: 0) + delta).coerceAtLeast(reps ?: 0))
+
+    fun withFailureReps(value: Int) = copy(failureReps = value.coerceAtLeast(reps ?: 0))
+
+    /** Null rather than a crash mid-set when the stop or the prediction is missing. */
+    private fun calibration(): Calibration? = Calibration.fromStorage(reps, rir, failureReps)
 
     /** Never below zero: a negative rep count is not a correction, it is a typo. */
-    fun plusReps(delta: Int) = copy(reps = ((reps ?: 0) + delta).coerceAtLeast(0))
+    fun plusReps(delta: Int) = withReps((reps ?: 0) + delta)
 
     fun plusSeconds(delta: Int) = copy(seconds = ((seconds ?: 0) + delta).coerceAtLeast(0))
 
@@ -54,7 +116,11 @@ data class SetDraft(val reps: Int?, val weight: Grams?, val seconds: Int?, val r
     /** Typed straight in, bypassing the increment entirely. */
     fun withKilograms(kg: Double) = copy(weight = Grams.ofKilograms(kg.coerceAtLeast(0.0)))
 
-    fun withReps(value: Int) = copy(reps = value.coerceAtLeast(0))
+    /** Moving the stop past failure moves failure with it, so the two can never cross. */
+    fun withReps(value: Int): SetDraft {
+        val stop = value.coerceAtLeast(0)
+        return copy(reps = stop, failureReps = failureReps?.coerceAtLeast(stop))
+    }
 
     fun withSeconds(value: Int) = copy(seconds = value.coerceAtLeast(0))
 }
@@ -74,6 +140,8 @@ data class SessionUiState(
      * number already loaded when you walk up to the machine is the feature.
      */
     val progression: ProgressionReadiness? = null,
+    /** What the log says about the current exercise in its slot, read when the workout reaches it. */
+    val brief: KeyedBrief? = null,
     /** Set when the user waves the suggestion away, so it does not come back mid-set. */
     val keptPreviousWeight: Boolean = false,
     val exerciseNames: Map<ExerciseId, String> = emptyMap(),
@@ -143,6 +211,14 @@ data class SessionUiState(
                 ?.completedAtUtcMillis
         }
 
+    /** The rest planned right before the current set, in seconds; null when no rest leads into it. */
+    val plannedRestBefore: Int?
+        get() {
+            val steps = session?.steps ?: return null
+            val index = steps.indexOfFirst { it.id == current?.id }.takeIf { it > 0 } ?: return null
+            return (steps[index - 1] as? SessionStep.Rest)?.planned?.inWholeSeconds?.toInt()
+        }
+
     /**
      * A finished workout has no "next set" to log, so the cursor card is hidden
      * — but its rows stay editable. Mistyping a weight is not history worth
@@ -173,7 +249,37 @@ data class SessionUiState(
      */
     fun standardFor(id: ExerciseId): ExerciseStandard =
         pickerExercises.firstOrNull { it.id == id }?.standard ?: ExerciseStandard.NONE
+
+    /** The exercise and slot the brief is read for; null between exercises. */
+    val briefKey: BriefKey?
+        get() = currentWork?.let { work ->
+            session?.let {
+                BriefKey(work.exerciseId, Slot(RoutineRef.of(it.routineId, it.routineName), work.blockIndex))
+            }
+        }
+
+    /**
+     * The brief for the set on the card, and only for it: one still being read for
+     * the set before is no brief at all, rather than that set's cues under this one.
+     */
+    val currentBrief: ExerciseBrief? get() = brief?.takeIf { it.key == briefKey }?.brief
 }
+
+data class BriefKey(val exerciseId: ExerciseId, val slot: Slot)
+
+/** A brief and the exercise and slot it was read for. */
+data class KeyedBrief(val key: BriefKey, val brief: ExerciseBrief)
+
+/**
+ * The log cut into series, once per change that matters to it.
+ *
+ * Logging a set re-emits the whole log, but only a finished session or a changed
+ * card changes what it says — so a workout cuts it once, not once per set.
+ */
+private fun TrainingHistoryRepository.briefings(clock: Clock, zone: ZoneId): Flow<Briefing?> = observeHistory()
+    .map { (it as? DataResult.Success)?.data }
+    .distinctUntilChangedBy { log -> log?.let { it.sessions.map(WorkoutSession::id) to it.standardChanges } }
+    .map { log -> log?.briefing(clock.millis(), zone) }
 
 private fun WorkoutSession.stepAt(id: SessionStepId?): SessionStep? =
     id?.let { wanted -> steps.firstOrNull { it.id == wanted } }
@@ -182,7 +288,10 @@ private fun WorkoutSession.stepAt(id: SessionStepId?): SessionStep? =
 class SessionViewModel @Inject constructor(
     private val sessions: SessionRepository,
     exercises: ExerciseRepository,
+    history: TrainingHistoryRepository,
     private val clock: Clock,
+    private val zone: ZoneId,
+    @DefaultDispatcher private val dispatcher: CoroutineDispatcher,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val route: SessionRoute = savedStateHandle.toRoute()
@@ -220,6 +329,19 @@ class SessionViewModel @Inject constructor(
 
                 is DataResult.Failure -> _uiState.update { it.copy(error = result.error) }
             }
+        }
+
+        viewModelScope.launch {
+            combine(
+                history.briefings(clock, zone),
+                _uiState.map {
+                    it.briefKey
+                }.distinctUntilChanged(),
+            ) { briefing, key ->
+                key?.let { k -> briefing?.let { KeyedBrief(k, it.briefFor(k.exerciseId, k.slot)) } }
+            }
+                .flowOn(dispatcher)
+                .collect { brief -> _uiState.update { it.copy(brief = brief) } }
         }
 
         viewModelScope.launch {
@@ -338,7 +460,13 @@ class SessionViewModel @Inject constructor(
         // would write that down as a regression.
         val reps = step.suggest(state.previous).reps
         _uiState.update {
-            it.copy(keptPreviousWeight = true, draft = it.draft?.copy(weight = weight, reps = reps))
+            val draft = it.draft?.copy(weight = weight)
+            it.copy(
+                keptPreviousWeight = true,
+                draft = reps?.let { r ->
+                    draft?.withReps(r)
+                } ?: draft?.copy(reps = null),
+            )
         }
     }
 
@@ -485,4 +613,7 @@ class SessionViewModel @Inject constructor(
         _uiState.update { state -> state.draft?.let { state.copy(draft = transform(it)) } ?: state }
 }
 
-private fun SetResult.toDraft() = SetDraft(reps, weight, seconds, rir)
+/** A calibration set reopens as one: its stop and prediction back in place, failure beside them. */
+internal fun SetResult.toDraft() = calibration
+    ?.let { SetDraft(it.stopReps, weight, seconds, rir = it.predictedRir, failureReps = reps) }
+    ?: SetDraft(reps, weight, seconds, rir)

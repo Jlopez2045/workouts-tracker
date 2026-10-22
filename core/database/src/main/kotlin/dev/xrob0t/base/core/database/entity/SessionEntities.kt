@@ -117,6 +117,12 @@ data class SessionStepEntity(
     val resultGrams: Long? = null,
     @ColumnInfo(name = "result_rir")
     val resultRir: Double? = null,
+    /** Set only on a calibration set: the rep it would normally have stopped on. */
+    @ColumnInfo(name = "calibration_stop_reps")
+    val calibrationStopReps: Int? = null,
+    /** The reps in reserve predicted at that stop; the result's reps are where failure came. */
+    @ColumnInfo(name = "calibration_predicted_rir")
+    val calibrationPredictedRir: Double? = null,
     @ColumnInfo(name = "completed_at_utc_millis")
     val completedAtUtcMillis: Long? = null,
     @ColumnInfo(name = "rest_actual_seconds")

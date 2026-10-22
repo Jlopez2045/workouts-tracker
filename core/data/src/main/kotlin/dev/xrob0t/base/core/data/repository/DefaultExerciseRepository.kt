@@ -12,6 +12,7 @@ import dev.xrob0t.base.core.model.Exercise
 import dev.xrob0t.base.core.model.ExerciseDraft
 import dev.xrob0t.base.core.model.ExerciseId
 import dev.xrob0t.base.core.model.StandardRevision
+import dev.xrob0t.base.core.model.changeTimes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -62,6 +63,18 @@ internal class DefaultExerciseRepository @Inject constructor(
         .observeSetupRevisions(id.value)
         .map { rows -> succeed(rows.map { it.toDomain() }) }
         .catch { emit(guard.failure("exercise.observeStandardHistory", it)) }
+        .flowOn(ioDispatcher)
+
+    override fun observeStandardChanges(): Flow<DataResult<Map<ExerciseId, List<Long>>>> = dao
+        .observeAllSetupRevisions()
+        .map { rows ->
+            succeed(
+                rows.groupBy({
+                    ExerciseId(it.exerciseId)
+                }, { it.toDomain() }).mapValues { (_, it) -> it.changeTimes() },
+            )
+        }
+        .catch { emit(guard.failure("exercise.observeStandardChanges", it)) }
         .flowOn(ioDispatcher)
 
     override suspend fun save(draft: ExerciseDraft): DataResult<ExerciseId> = withContext(ioDispatcher) {

@@ -30,6 +30,12 @@ androidxNavigation = "2.9.8"
 # GoogleSignIn route it replaces is gone.
 playServicesAuth = "21.6.0"
 
+# Health Connect
+# Only `:core:health` may name this. 1.1.0 is the first stable release with the
+# history-read permission, without which a phone shows only the last 30 days —
+# too short for the twelve-week windows the progress screens compare.
+healthConnect = "1.1.0"
+
 # Kotlin ecosystem
 coroutines = "1.11.0"
 serializationJson = "1.11.0"
@@ -128,6 +134,11 @@ sentry-compose-android = { group = "io.sentry", name = "sentry-compose-android",
 # do what is, over the wire, four REST calls. `DriveApi` makes them on
 # HttpURLConnection for the same reason `LinkPreviewFetcher` does.
 play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
+
+# --- Health ---------------------------------------------------------------
+# Body weight, energy intake and sleep, read from whatever the user already logs
+# them in (MacroFactor writes weight and nutrition here). Read-only.
+health-connect-client = { group = "androidx.health.connect", name = "connect-client", version.ref = "healthConnect" }
 
 # --- Test -----------------------------------------------------------------
 junit = { group = "junit", name = "junit", version.ref = "junit" }

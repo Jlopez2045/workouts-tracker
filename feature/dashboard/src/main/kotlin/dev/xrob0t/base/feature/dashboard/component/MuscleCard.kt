@@ -32,13 +32,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.xrob0t.base.core.designsystem.component.Eyebrow
 import dev.xrob0t.base.core.designsystem.component.labelRes
+import dev.xrob0t.base.core.designsystem.component.short
 import dev.xrob0t.base.core.designsystem.theme.LocalTrainingAccents
 import dev.xrob0t.base.core.designsystem.theme.NumberStyleSmall
 import dev.xrob0t.base.core.model.MuscleGroup
 import dev.xrob0t.base.core.model.MuscleVolume
 import dev.xrob0t.base.feature.dashboard.R
-import dev.xrob0t.base.feature.dashboard.asChange
-import dev.xrob0t.base.feature.dashboard.asSets
 
 /**
  * Weekly hard sets per muscle, against the range they should fall in.
@@ -57,6 +56,10 @@ import dev.xrob0t.base.feature.dashboard.asSets
  * Three muscles carry no target at all — see [MuscleVolume.TARGETED]. They keep
  * their bar and lose their verdict, because there is no honest number to judge a
  * rotator cuff against.
+ *
+ * No strength change beside each bar: a muscle's lifts over four weeks are
+ * mostly noise, and whether they are working is the Progress screen's question,
+ * answered there against that noise.
  */
 @Composable
 internal fun MuscleCard(muscles: List<MuscleVolume>, modifier: Modifier = Modifier) {
@@ -109,15 +112,15 @@ internal fun MuscleCard(muscles: List<MuscleVolume>, modifier: Modifier = Modifi
 @Composable
 private fun MuscleRow(volume: MuscleVolume, ceiling: Double) {
     val name = stringResource(volume.muscle.labelRes())
-    val sets = volume.setsPerWeek.asSets()
+    val sets = volume.setsPerWeek.short()
     val spoken = "$name: ${volume.standing.spoken(sets)}"
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        // mergeDescendants, not clearAndSetSemantics: clearing wiped the trend
-        // column too, so a screen-reader user lost a whole column that sighted
-        // users read in the same row.
+        // mergeDescendants, not clearAndSetSemantics: clearing wiped the sets
+        // column too, so a screen-reader user lost a number that sighted users
+        // read in the same row.
         modifier = Modifier.semantics(mergeDescendants = true) {},
     ) {
         Text(
@@ -126,9 +129,9 @@ private fun MuscleRow(volume: MuscleVolume, ceiling: Double) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            // widthIn, not width: a fixed box clipped "12.5" and truncated
-            // "+100%" to "+10" at ordinary font scales, and a clipped numeral is
-            // not a degraded display, it is a different number.
+            // widthIn, not width: a fixed box clipped "12.5" at ordinary font
+            // scales, and a clipped numeral is not a degraded display, it is a
+            // different number.
             modifier = Modifier.widthIn(min = LABEL_MIN.dp, max = LABEL_MAX.dp),
         )
 
@@ -148,8 +151,6 @@ private fun MuscleRow(volume: MuscleVolume, ceiling: Double) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(min = SETS_MIN.dp),
         )
-
-        Trend(volume.strengthTrend, Modifier.widthIn(min = TREND_MIN.dp))
     }
 }
 
@@ -202,29 +203,6 @@ private fun TargetBar(volume: MuscleVolume, ceiling: Double, modifier: Modifier 
     }
 }
 
-/** The strength arrow, or a dash where there is honestly nothing to say yet. */
-@Composable
-private fun Trend(trend: Double?, modifier: Modifier = Modifier) {
-    val accents = LocalTrainingAccents.current
-
-    Text(
-        text = trend?.asChange() ?: "—",
-        style = NumberStyleSmall,
-        // onSurfaceVariant, not outline: the dash was being drawn at 1.29:1,
-        // so the app's "honestly nothing to say" marker was invisible and read
-        // as a rendering fault.
-        color = when {
-            trend == null -> MaterialTheme.colorScheme.onSurfaceVariant
-            trend > 0 -> accents.within
-            trend < 0 -> accents.over
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
-    )
-}
-
 /**
  * The bar's meaning as a sentence, counted off the number actually shown.
  *
@@ -240,7 +218,7 @@ private fun MuscleVolume.Standing.spoken(sets: String): String = pluralStringRes
         MuscleVolume.Standing.OVER -> R.plurals.dashboard_standing_over
         MuscleVolume.Standing.UNTARGETED -> R.plurals.dashboard_standing_untargeted
     },
-    if (sets == ONE.asSets()) 1 else SEVERAL,
+    if (sets == ONE.short()) 1 else SEVERAL,
     sets,
 )
 
@@ -255,5 +233,4 @@ private const val RULE_WIDTH = 2
 private const val LABEL_MIN = 84
 private const val LABEL_MAX = 120
 private const val SETS_MIN = 34
-private const val TREND_MIN = 44
 private const val MIN_TOUCH = 48

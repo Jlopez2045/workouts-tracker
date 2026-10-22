@@ -5,35 +5,27 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.xrob0t.base.core.data.di.DefaultDispatcher
-import dev.xrob0t.base.core.data.repository.NoteRepository
 import dev.xrob0t.base.core.data.repository.TrainingHistoryRepository
+import dev.xrob0t.base.core.model.Breadth
 import dev.xrob0t.base.core.model.Consistency
 import dev.xrob0t.base.core.model.DataError
 import dev.xrob0t.base.core.model.DataResult
 import dev.xrob0t.base.core.model.EffortPoint
 import dev.xrob0t.base.core.model.ExecutionQuality
 import dev.xrob0t.base.core.model.ExerciseId
-import dev.xrob0t.base.core.model.ExerciseProgress
 import dev.xrob0t.base.core.model.MuscleVolume
-import dev.xrob0t.base.core.model.Note
-import dev.xrob0t.base.core.model.PersonalRecord
 import dev.xrob0t.base.core.model.ProgressionReadiness
 import dev.xrob0t.base.core.model.TrainingHistory
 import dev.xrob0t.base.core.model.TrainingWindow
-import dev.xrob0t.base.core.model.Trend
-import dev.xrob0t.base.core.model.TrendPoint
 import dev.xrob0t.base.core.model.WeekSummary
+import dev.xrob0t.base.core.model.active
 import dev.xrob0t.base.core.model.consistency
 import dev.xrob0t.base.core.model.effortIn
 import dev.xrob0t.base.core.model.executionIn
-import dev.xrob0t.base.core.model.liftTimelines
 import dev.xrob0t.base.core.model.muscleVolume
-import dev.xrob0t.base.core.model.progressIn
 import dev.xrob0t.base.core.model.readyToProgress
-import dev.xrob0t.base.core.model.recentRecords
-import dev.xrob0t.base.core.model.strengthIndex
+import dev.xrob0t.base.core.model.series
 import dev.xrob0t.base.core.model.thisWeek
-import dev.xrob0t.base.core.model.trend
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import java.time.Clock
 import java.time.ZoneId
@@ -65,24 +58,20 @@ enum class DashboardRange(val weeks: Int) {
 data class DashboardUiState(
     val week: WeekSummary? = null,
     val muscles: List<MuscleVolume> = emptyList(),
-    val progress: List<ExerciseProgress> = emptyList(),
     val execution: ExecutionQuality? = null,
     val effort: List<EffortPoint> = emptyList(),
     val consistency: Consistency? = null,
-    val records: List<PersonalRecord> = emptyList(),
     /** Lifts whose last performance topped the range — the only actionable list here. */
     val readyToProgress: List<ProgressionReadiness> = emptyList(),
-    /** Every lift in the window as one line, 1.0 where the window began. */
-    val strength: List<TrendPoint> = emptyList(),
-    val strengthTrend: Trend = Trend.NONE,
+    /**
+     * Whether the programme is working, counted over every active series. Not
+     * windowed: a block comparison already spans its own twelve sessions.
+     */
+    val breadth: Breadth = Breadth(up = 0, down = 0),
     val exerciseNames: Map<ExerciseId, String> = emptyMap(),
-    /** How many notes mention each exercise, for the "you have written about this" link. */
-    val noteCounts: Map<ExerciseId, Int> = emptyMap(),
     /** Whether anything has ever been logged, which is not the same as this window being quiet. */
     val hasHistory: Boolean = false,
     val range: DashboardRange = DashboardRange.FOUR_WEEKS,
-    /** Carried rather than read in a composable, so dates render in the zone the stats were binned by. */
-    val zone: ZoneId = ZoneId.systemDefault(),
     val isLoading: Boolean = true,
     val error: DataError? = null,
 ) {
@@ -91,22 +80,13 @@ data class DashboardUiState(
      * cards.
      *
      * Deliberately not "nothing in this window". Coming back from a layoff, the
-     * four-week view is empty while the records and the calendar still have
+     * four-week view is empty while the progress verdict and the calendar still have
      * plenty to say, and telling that user they have never trained is both wrong
      * and the worst possible moment to say it.
      */
     val isEmpty: Boolean get() = !isLoading && error == null && !hasHistory
 
-    /** The exercises worth putting on the momentum card. */
-    val headline: List<ExerciseProgress> get() = progress.take(HEADLINE_EXERCISES)
-
-    fun notesFor(id: ExerciseId): Int = noteCounts[id] ?: 0
-
     fun nameOf(id: ExerciseId): String = exerciseNames[id].orEmpty()
-
-    private companion object {
-        const val HEADLINE_EXERCISES = 5
-    }
 }
 
 /**
@@ -121,15 +101,27 @@ data class DashboardUiState(
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     history: TrainingHistoryRepository,
-    notes: NoteRepository,
     private val clock: Clock,
     private val zone: ZoneId,
     @DefaultDispatcher dispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     private val range = MutableStateFlow(DashboardRange.FOUR_WEEKS)
 
+    /** One subscription to the log, read by the windowed cards and by the breadth. */
+    private val log = history.observeHistory().shareIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS, replayExpirationMillis = 0),
+        replay = 1,
+    )
+
+    /** Cut into series when the log changes, not when the range does: block comparisons are not windowed. */
+    private val breadth = log.map { result ->
+        (result as? DataResult.Success)?.data?.let { Breadth.of(it.series(zone).active(clock.millis())) }
+            ?: Breadth(up = 0, down = 0)
+    }
+
     val uiState: StateFlow<DashboardUiState> =
-        combine(history.observeHistory(), notes.observeNotes().map(::countsOf), range, ::stateOf)
+        combine(log, range, breadth) { result, range, breadth -> stateOf(result, range).copy(breadth = breadth) }
             .flowOn(dispatcher)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), DashboardUiState())
 
@@ -137,60 +129,30 @@ class DashboardViewModel @Inject constructor(
         range.value = value
     }
 
-    private fun stateOf(
-        result: DataResult<TrainingHistory>,
-        noteCounts: Map<ExerciseId, Int>,
-        range: DashboardRange,
-    ): DashboardUiState = when (result) {
+    private fun stateOf(result: DataResult<TrainingHistory>, range: DashboardRange): DashboardUiState = when (result) {
         is DataResult.Failure -> DashboardUiState(range = range, isLoading = false, error = result.error)
-        is DataResult.Success -> result.data.summarise(range, noteCounts)
+        is DataResult.Success -> result.data.summarise(range)
     }
 
-    private fun TrainingHistory.summarise(range: DashboardRange, noteCounts: Map<ExerciseId, Int>): DashboardUiState {
+    private fun TrainingHistory.summarise(range: DashboardRange): DashboardUiState {
         val now = clock.millis()
         val window = TrainingWindow.lastWeeks(range.weeks, now)
-        val progress = progressIn(window)
-        val strength = liftTimelines(window, zone).strengthIndex()
 
         return DashboardUiState(
             week = thisWeek(now, zone),
-            muscles = muscleVolume(window, progress),
-            progress = progress,
+            muscles = muscleVolume(window),
             execution = executionIn(window),
             effort = effortIn(window),
             consistency = consistency(nowUtcMillis = now, zone = zone),
-            records = recentRecords(RECENT_RECORDS),
             readyToProgress = readyToProgress(window),
-            strength = strength,
-            strengthTrend = strength.trend(),
             exerciseNames = namesById(),
-            noteCounts = noteCounts,
             hasHistory = !isEmpty,
             range = range,
-            zone = zone,
             isLoading = false,
         )
     }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
-        const val RECENT_RECORDS = 5
     }
-}
-
-/**
- * How many notes mention each exercise.
- *
- * The integration none of the competition can have, because none of them has
- * notes worth linking to: a plateau is the moment you want the cue you wrote
- * down three months ago, and this is what puts it one tap away.
- */
-private fun countsOf(result: DataResult<List<Note>>): Map<ExerciseId, Int> = when (result) {
-    is DataResult.Failure -> emptyMap()
-
-    is DataResult.Success ->
-        result.data
-            .flatMap(Note::exerciseIds)
-            .groupingBy { it }
-            .eachCount()
 }

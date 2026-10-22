@@ -1,10 +1,7 @@
 package dev.xrob0t.base.core.model
 
-import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.temporal.TemporalAdjusters
 
 /**
  * Showing up, drawn as a grid.
@@ -47,11 +44,11 @@ data class Consistency(
  *   and UTC would file half a winter's training on the wrong day.
  */
 fun TrainingHistory.consistency(weeks: Int = CALENDAR_WEEKS, nowUtcMillis: Long, zone: ZoneId): Consistency {
-    val today = LocalDate.ofInstant(Instant.ofEpochMilli(nowUtcMillis), zone)
-    val start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks((weeks - 1).toLong())
+    val today = localDateOf(nowUtcMillis, zone)
+    val start = mondayOf(today).minusWeeks((weeks - 1).toLong())
 
     val counts = sessions
-        .map { LocalDate.ofInstant(Instant.ofEpochMilli(it.startedAtUtcMillis), zone) }
+        .map { localDateOf(it.startedAtUtcMillis, zone) }
         .filter { !it.isBefore(start) }
         .groupingBy { it }
         .eachCount()
