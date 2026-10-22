@@ -24,6 +24,12 @@ androidxHiltNavigationCompose = "1.4.0"
 androidxLifecycle = "2.11.0"
 androidxNavigation = "2.9.8"
 
+# Google Play services
+# Only `:core:drive` may name this. Getting an OAuth token for Drive on Android
+# has exactly one non-deprecated path left — AuthorizationClient — and the old
+# GoogleSignIn route it replaces is gone.
+playServicesAuth = "21.6.0"
+
 # Kotlin ecosystem
 coroutines = "1.11.0"
 serializationJson = "1.11.0"
@@ -103,6 +109,13 @@ commonmark-strikethrough = { group = "org.commonmark", name = "commonmark-ext-gf
 commonmark-autolink = { group = "org.commonmark", name = "commonmark-ext-autolink", version.ref = "commonmark" }
 sentry-android = { group = "io.sentry", name = "sentry-android", version.ref = "sentry" }
 sentry-compose-android = { group = "io.sentry", name = "sentry-compose-android", version.ref = "sentry" }
+
+# --- Google ---------------------------------------------------------------
+# `play-services-auth` alone, and deliberately not `google-api-services-drive`:
+# that artifact drags in the whole legacy Google API client stack plus Guava to
+# do what is, over the wire, four REST calls. `DriveApi` makes them on
+# HttpURLConnection for the same reason `LinkPreviewFetcher` does.
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 
 # --- Test -----------------------------------------------------------------
 junit = { group = "junit", name = "junit", version.ref = "junit" }

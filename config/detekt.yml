@@ -70,6 +70,6 @@ exceptions:
   TooGenericExceptionCaught:
     # The repository deliberately catches Throwable at the storage edge and maps
     # it to DataError — that is the design, not a smell.
-    excludes: ['**/core/data/**']
+    excludes: ['**/core/data/**', '**/core/drive/**']
   SwallowedException:
-    excludes: ['**/core/data/**']
+    excludes: ['**/core/data/**', '**/core/drive/**']

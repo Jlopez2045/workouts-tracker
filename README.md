@@ -52,6 +52,9 @@ Add `-Pbase.strict=true` to make Kotlin warnings fail the build, as CI does.
  ├─ :core:database      Room entities, DAOs, migrations, committed schemas
  ├─ :core:observability crash/performance reporting. The only module that names
                         `io.sentry`; everything else depends on `Telemetry`
+ ├─ :core:drive         Google Drive backup. The only module that names
+                        `com.google.android.gms`; everything else sees
+                        `DriveBackupStore` and `DriveAuthorizer`
  └─ :core:model         pure Kotlin domain types. No Android dependency at all,
                         so its tests are instant and an `android.*` import here
                         is a compile error rather than a review comment.
@@ -165,6 +168,68 @@ lives in `gradle.properties`; override it with the `SENTRY_DSN` env var, or set
 it empty to build a variant that reports nothing.
 
 Org `memyselfi-0g`, project `kotlin`.
+
+## Backups
+
+Two destinations, one format. `BackupRepository` produces the whole database as
+one JSON document and restores it by replacing everything; where that document
+goes is the only difference between them.
+
+- **Google Drive** — `:core:drive`, one tap, and the destination that survives a
+  phone that is lost rather than replaced on purpose. Files go to Drive's
+  `appDataFolder`: per-app, per-account, invisible in the Drive UI, and
+  therefore not something a tidy-out deletes six months from now. The last
+  `DriveBackupStore.KEEP_BACKUPS` are kept and the restore picker lists them, so
+  noticing on Thursday that Tuesday's data was wrong is recoverable.
+- **A file** — the Storage Access Framework, unchanged. The escape hatch: it
+  needs no account, no network and no Google, and it is what makes the data
+  genuinely portable.
+
+Restore replaces everything and asks first, from either source.
+
+### Why the Drive stack looks like this
+
+- **`drive.appdata`, and nothing wider.** It is a *non-sensitive* scope, so this
+  needs no OAuth app verification, no privacy-policy review and no third-party
+  security assessment. `drive` or `drive.readonly` would have needed all three.
+- **`AuthorizationClient`, not `GoogleSignIn`.** The latter is deprecated, and
+  the Credential Manager that replaced it issues identity tokens, not access
+  tokens for a scope. This is the one supported path left.
+- **`HttpURLConnection`, not `google-api-services-drive`.** That artifact drags
+  in the whole legacy Google API client stack plus Guava to do what is, over the
+  wire, four REST calls. See `DriveApi`, and `LinkPreviewFetcher` before it.
+- **No token is stored.** Play services caches the grant and mints a fresh
+  access token as the old one ages out, so every action asks it again rather
+  than keeping a second, staler copy of the answer.
+
+### One-time Google Cloud setup
+
+Nothing in the tree identifies the app to Google — an Android OAuth client is
+matched by package name and signing certificate, so there is no client id, no
+secret and no `google-services.json` to keep out of git.
+
+1. Create a project at <https://console.cloud.google.com>, and enable the
+   **Google Drive API** under *APIs & Services → Library*.
+2. Under *APIs & Services → OAuth consent screen*, pick **External**, fill in
+   the app name and your own email, and add the `.../auth/drive.appdata` scope.
+   Add your Google account under **Test users**.
+3. Under *Credentials → Create credentials → OAuth client ID → Android*, create
+   **two** clients, both with the debug keystore's SHA-1 (every build type here
+   is signed with it, including `release`):
+
+   | Package name | Build types |
+   |---|---|
+   | `dev.xrob0t.base.debug` | `debug`, `fast` |
+   | `dev.xrob0t.base` | `release` |
+
+   ```bash
+   keytool -list -v -keystore ~/.android/debug.keystore \
+     -alias androiddebugkey -storepass android -keypass android
+   ```
+
+If Google starts asking for consent on every backup, move the consent screen
+from *Testing* to *In production*. Test-mode grants expire after seven days;
+publishing does not require verification, because the scope is non-sensitive.
 
 ## Domain rules
 

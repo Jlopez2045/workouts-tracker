@@ -12,4 +12,10 @@ dependencies {
     // at the data edge, and putting it within reach of every screen is how
     // ad-hoc logging starts.
     implementation(projects.core.observability)
+
+    // The Drive backup destination. `api` because `SettingsUiState` carries a
+    // `DriveBackup` for the restore picker, so `:app` needs the type to resolve
+    // this module. `:core:drive` is still the only module that names
+    // `com.google.android.gms`; this screen sees two interfaces and a token.
+    api(projects.core.drive)
 }

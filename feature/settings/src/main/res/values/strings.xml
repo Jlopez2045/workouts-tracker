@@ -2,9 +2,25 @@
 <resources>
     <string name="settings_title">Settings</string>
 
-    <!-- Backup -->
-    <string name="settings_backup">Backup</string>
-    <string name="settings_backup_explainer">Your training data lives only on this device. Export it somewhere safe — a backup is the only way to survive a lost phone or a reinstall.</string>
+    <!-- Google Drive. The primary path, and the only one that survives a phone
+         that is lost rather than replaced on purpose. -->
+    <string name="settings_drive">Google Drive</string>
+    <string name="settings_drive_explainer">Back up to a private folder in your own Google Drive. Only this app can see it, and the last 10 backups are kept.</string>
+    <string name="settings_drive_backup">Back up to Drive</string>
+    <string name="settings_drive_restore">Restore from Drive</string>
+    <string name="settings_drive_backed_up">Backed up %1$s to Drive</string>
+    <string name="settings_drive_pick_title">Restore from Drive</string>
+    <string name="settings_drive_pick_empty">No backups in Drive yet.</string>
+    <!-- Date · size, e.g. "23 Aug 2026, 11:15 · 84.2 kB" -->
+    <string name="settings_drive_entry">%1$s · %2$s</string>
+    <string name="settings_drive_offline">No connection to Drive. Your data is safe on this device — try again when you are back online.</string>
+    <string name="settings_drive_denied">Drive access was declined. Tap again to allow it.</string>
+    <string name="settings_drive_gone">That backup is no longer in Drive.</string>
+    <string name="settings_drive_refused">Drive refused that request. Try again in a moment.</string>
+
+    <!-- Backup to a file -->
+    <string name="settings_backup">Backup to a file</string>
+    <string name="settings_backup_explainer">Or keep a copy yourself. The same data, as a file you can put anywhere and read with anything.</string>
     <string name="settings_export">Export to a file</string>
     <string name="settings_import">Restore from a file</string>
     <string name="settings_working">Working…</string>
@@ -37,7 +53,7 @@
 
     <!-- Restore confirmation -->
     <string name="settings_restore_title">Replace everything?</string>
-    <string name="settings_restore_warning">Restoring replaces everything on this device — every workout, exercise, routine and note — with the contents of the file. This cannot be undone.</string>
+    <string name="settings_restore_warning">Restoring replaces everything on this device — every workout, exercise, routine and note — with the contents of the backup. This cannot be undone.</string>
     <string name="settings_restore_confirm">Replace</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_back">Back</string>

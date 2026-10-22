@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.xrob0t.base.core.data.backup.BackupFormatException
+import dev.xrob0t.base.core.drive.DriveBackup
+import dev.xrob0t.base.core.drive.DriveException
 import dev.xrob0t.base.core.model.DataError
 import java.time.Instant
 import java.time.LocalDate
@@ -24,6 +26,11 @@ internal fun BackupStatus.message(): String? = when (this) {
 
     is BackupStatus.Exported -> stringResource(R.string.settings_exported, bytes.formatBytes())
 
+    // The size is the tell that it worked. A backup that uploaded in a
+    // suspiciously small number of kilobytes is the failure worth noticing, and
+    // it is invisible without this.
+    is BackupStatus.DriveBackedUp -> stringResource(R.string.settings_drive_backed_up, backup.bytes.formatBytes())
+
     // Workouts are named first: they are what the user would grieve losing, and
     // seeing the count is how they know the restore brought the log back and
     // not just the shape of it.
@@ -41,18 +48,38 @@ internal fun BackupStatus.message(): String? = when (this) {
 }
 
 /**
- * A malformed backup already knows what is wrong with it — "Unknown muscle
- * THIRD_LUNG" tells the user which line to fix, where a generic failure string
- * would tell them nothing. Anything else falls back to a translated sentence.
+ * A failure the user can act on, wherever one can be recovered.
+ *
+ * Both interesting cases arrive as `DataError.Unexpected` carrying a typed
+ * cause, which is the seam this uses. A malformed backup already knows what is
+ * wrong with it — "Unknown muscle THIRD_LUNG" tells the user which line to fix,
+ * where a generic string tells them nothing. A Drive failure is a closed set,
+ * and the difference between "you are offline" and "that did not work" is the
+ * difference between waiting and giving up.
  */
 @Composable
 private fun DataError.backupMessage(): String {
-    val detail = (this as? DataError.Unexpected)?.cause as? BackupFormatException
-    return detail?.message ?: stringResource(R.string.settings_failed)
+    val cause = (this as? DataError.Unexpected)?.cause
+
+    return when (cause) {
+        is BackupFormatException -> cause.message ?: stringResource(R.string.settings_failed)
+        is DriveException.Offline -> stringResource(R.string.settings_drive_offline)
+        is DriveException.NotAuthorized -> stringResource(R.string.settings_drive_denied)
+        is DriveException.Gone -> stringResource(R.string.settings_drive_gone)
+        is DriveException.Refused -> stringResource(R.string.settings_drive_refused)
+        else -> stringResource(R.string.settings_failed)
+    }
 }
+
+/** One row of the restore picker: when it was taken, and how big it is. */
+@Composable
+internal fun DriveBackup.label(): String =
+    stringResource(R.string.settings_drive_entry, modifiedAtUtcMillis.formatDate(), bytes.formatBytes())
 
 /** kB with one decimal is enough to tell "it worked" from "that is suspiciously small". */
 private fun Int.formatBytes(): String = "%.1f kB".format(this / BYTES_PER_KB)
+
+private fun Long.formatBytes(): String = "%.1f kB".format(this / BYTES_PER_KB)
 
 private fun Long.formatDate(): String = DATE_FORMAT.format(Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()))
 

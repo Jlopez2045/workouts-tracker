@@ -1,13 +1,20 @@
 package dev.xrob0t.base.feature.settings
 
+import android.app.Activity
+import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -42,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.xrob0t.base.core.designsystem.component.Eyebrow
 import dev.xrob0t.base.core.designsystem.theme.AppTheme
 import dev.xrob0t.base.core.designsystem.theme.ThemePreviews
+import dev.xrob0t.base.core.drive.DriveBackup
 import dev.xrob0t.base.core.model.DataError
 
 @Composable
@@ -52,6 +60,50 @@ internal fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val diagnosticsEnabled by viewModel.isDiagnosticsEnabled.collectAsStateWithLifecycle()
+    val launchers = rememberSettingsLaunchers(viewModel)
+
+    // Export runs first and hands back the JSON; only then is there something to
+    // save, so the picker opens once the work is done rather than before it.
+    LaunchedEffect(uiState.pendingExport) {
+        if (uiState.pendingExport != null) launchers.createFile.launch(defaultBackupName())
+    }
+
+    LaunchedEffect(uiState.pendingConsent) {
+        val pending = uiState.pendingConsent ?: return@LaunchedEffect
+        launchers.requestConsent.launch(IntentSenderRequest.Builder(pending.intentSender).build())
+    }
+
+    SettingsContent(
+        uiState = uiState,
+        diagnosticsEnabled = diagnosticsEnabled,
+        onExport = viewModel::onExport,
+        onBack = onBack,
+        onImport = { launchers.openFile.launch(arrayOf(BACKUP_MIME_TYPE, JSON_MIME_TYPE)) },
+        onConfirmImport = viewModel::onImportConfirmed,
+        onDismissImport = viewModel::onImportCancelled,
+        onDriveBackup = viewModel::onDriveBackup,
+        onDriveRestore = viewModel::onDriveRestore,
+        onDriveBackupChosen = viewModel::onDriveBackupChosen,
+        onDriveBackupsDismissed = viewModel::onDriveBackupsDismissed,
+        onDiagnosticsChanged = viewModel::onDiagnosticsChanged,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The three system dialogs this screen drives, remembered together.
+ *
+ * Extracted so `SettingsScreen` reads as what it is — state in, content out —
+ * rather than as forty lines of Activity-result plumbing.
+ */
+private class SettingsLaunchers(
+    val createFile: ManagedActivityResultLauncher<String, Uri?>,
+    val openFile: ManagedActivityResultLauncher<Array<String>, Uri?>,
+    val requestConsent: ManagedActivityResultLauncher<IntentSenderRequest, ActivityResult>,
+)
+
+@Composable
+private fun rememberSettingsLaunchers(viewModel: SettingsViewModel): SettingsLaunchers {
     val context = LocalContext.current
 
     // The Storage Access Framework rather than a permission: the user picks the
@@ -63,46 +115,48 @@ internal fun SettingsScreen(
         val text = viewModel.takePendingExport()
         if (uri == null || text == null) {
             viewModel.onExportCancelled()
-            return@rememberLauncherForActivityResult
+        } else {
+            context.writeText(uri, text)
+                .fold(onSuccess = viewModel::onExportWritten, onFailure = viewModel::onReadFailed)
         }
-        runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
-                ?: error("could not open $uri for writing")
-        }.fold(
-            onSuccess = { viewModel.onExportWritten(text.toByteArray().size) },
-            onFailure = viewModel::onReadFailed,
-        )
     }
 
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
-                ?: error("could not open $uri for reading")
-        }.fold(onSuccess = viewModel::onFileChosen, onFailure = viewModel::onReadFailed)
+        if (uri != null) {
+            context.readText(uri).fold(onSuccess = viewModel::onFileChosen, onFailure = viewModel::onReadFailed)
+        }
     }
 
-    // Export runs first and hands back the JSON; only then is there something to
-    // save, so the picker opens once the work is done rather than before it.
-    LaunchedEffect(uiState.pendingExport) {
-        if (uiState.pendingExport != null) createFile.launch(defaultBackupName())
+    // Google's consent sheet, which only ever appears the first time — after
+    // that Play services has the grant and hands back a token silently.
+    val requestConsent = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_CANCELED) {
+            viewModel.onConsentCancelled()
+        } else {
+            viewModel.onConsentResult(result.data)
+        }
     }
 
-    SettingsContent(
-        uiState = uiState,
-        diagnosticsEnabled = diagnosticsEnabled,
-        onExport = viewModel::onExport,
-        onBack = onBack,
-        onImport = { openFile.launch(arrayOf(BACKUP_MIME_TYPE, JSON_MIME_TYPE)) },
-        onConfirmImport = viewModel::onImportConfirmed,
-        onDismissImport = viewModel::onImportCancelled,
-        onDiagnosticsChanged = viewModel::onDiagnosticsChanged,
-        modifier = modifier,
-    )
+    return SettingsLaunchers(createFile, openFile, requestConsent)
+}
+
+/** Writes [text] to [uri], answering with the number of bytes written. */
+private fun Context.writeText(uri: Uri, text: String): Result<Int> = runCatching {
+    val bytes = text.toByteArray()
+    contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("could not open $uri for writing")
+    bytes.size
+}
+
+private fun Context.readText(uri: Uri): Result<String> = runCatching {
+    contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+        ?: error("could not open $uri for reading")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@Suppress("LongParameterList") // One callback per action; the screen is stateless.
 internal fun SettingsContent(
     uiState: SettingsUiState,
     onBack: () -> Unit,
@@ -110,6 +164,10 @@ internal fun SettingsContent(
     onImport: () -> Unit,
     onConfirmImport: () -> Unit,
     onDismissImport: () -> Unit,
+    onDriveBackup: () -> Unit,
+    onDriveRestore: () -> Unit,
+    onDriveBackupChosen: (DriveBackup) -> Unit,
+    onDriveBackupsDismissed: () -> Unit,
     diagnosticsEnabled: Boolean,
     onDiagnosticsChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -144,6 +202,7 @@ internal fun SettingsContent(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            DriveSection(uiState, onDriveBackup, onDriveRestore)
             BackupSection(uiState, onExport, onImport)
             DiagnosticsSection(diagnosticsEnabled, onDiagnosticsChanged)
         }
@@ -152,11 +211,52 @@ internal fun SettingsContent(
     if (uiState.confirmingImport != null) {
         RestoreConfirmation(onConfirm = onConfirmImport, onDismiss = onDismissImport)
     }
+
+    uiState.driveBackups?.let { backups ->
+        DriveBackupPicker(backups, onChosen = onDriveBackupChosen, onDismiss = onDriveBackupsDismissed)
+    }
+}
+
+/**
+ * The one-tap path, and the one that should be used.
+ *
+ * First because it is the answer to "what happens when I lose this phone" that
+ * does not depend on the user remembering to do anything with a file.
+ */
+@Composable
+private fun DriveSection(uiState: SettingsUiState, onBackUp: () -> Unit, onRestore: () -> Unit) {
+    Eyebrow(stringResource(R.string.settings_drive), Modifier.padding(top = 8.dp))
+
+    Text(
+        text = stringResource(R.string.settings_drive_explainer),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    Button(
+        onClick = onBackUp,
+        enabled = !uiState.isBusy,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().testTag("settings:driveBackup"),
+    ) {
+        Text(stringResource(R.string.settings_drive_backup))
+    }
+
+    OutlinedButton(
+        onClick = onRestore,
+        enabled = !uiState.isBusy,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().testTag("settings:driveRestore"),
+    ) {
+        Text(stringResource(R.string.settings_drive_restore))
+    }
+
+    StatusLine(uiState.status)
 }
 
 @Composable
 private fun BackupSection(uiState: SettingsUiState, onExport: () -> Unit, onImport: () -> Unit) {
-    Eyebrow(stringResource(R.string.settings_backup), Modifier.padding(top = 8.dp))
+    Eyebrow(stringResource(R.string.settings_backup), Modifier.padding(top = 16.dp))
 
     Text(
         text = stringResource(R.string.settings_backup_explainer),
@@ -164,7 +264,7 @@ private fun BackupSection(uiState: SettingsUiState, onExport: () -> Unit, onImpo
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
-    Button(
+    OutlinedButton(
         onClick = onExport,
         enabled = !uiState.isBusy,
         shape = MaterialTheme.shapes.medium,
@@ -181,17 +281,15 @@ private fun BackupSection(uiState: SettingsUiState, onExport: () -> Unit, onImpo
     ) {
         Text(stringResource(R.string.settings_import))
     }
-
-    StatusLine(uiState.status)
 }
 
 /**
  * The switch that makes the crash reporting honest.
  *
- * This app stores a training log that never leaves the device and has no
- * account, so diagnostics are the only thing it sends anywhere. That deserves to
- * be visible and reversible in the same screen as the backup controls, rather
- * than disclosed in a store listing nobody reads.
+ * This app stores a training log and has no account, so diagnostics are the only
+ * thing it sends anywhere that is not the user's own Drive. That deserves to be
+ * visible and reversible in the same screen as the backup controls, rather than
+ * disclosed in a store listing nobody reads.
  */
 @Composable
 private fun DiagnosticsSection(enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
@@ -249,6 +347,47 @@ private fun StatusLine(status: BackupStatus) {
     )
 }
 
+/**
+ * Which backup to restore, newest first.
+ *
+ * A list rather than "restore the latest": keeping ten of them is pointless if
+ * the only reachable one is the newest, and the case that matters — noticing
+ * today that something went wrong yesterday — is exactly the one that needs the
+ * older file.
+ */
+@Composable
+private fun DriveBackupPicker(backups: List<DriveBackup>, onChosen: (DriveBackup) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_drive_pick_title)) },
+        text = {
+            if (backups.isEmpty()) {
+                Text(stringResource(R.string.settings_drive_pick_empty))
+            } else {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    backups.forEach { backup ->
+                        Text(
+                            text = backup.label(),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onChosen(backup) }
+                                .padding(vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
+        },
+    )
+}
+
 /** Restore is destructive and irreversible, so it asks — and says what it replaces. */
 @Composable
 private fun RestoreConfirmation(onConfirm: () -> Unit, onDismiss: () -> Unit) {
@@ -281,6 +420,10 @@ private fun SettingsContentPreview() {
             onImport = {},
             onConfirmImport = {},
             onDismissImport = {},
+            onDriveBackup = {},
+            onDriveRestore = {},
+            onDriveBackupChosen = {},
+            onDriveBackupsDismissed = {},
             diagnosticsEnabled = true,
             onDiagnosticsChanged = {},
         )
