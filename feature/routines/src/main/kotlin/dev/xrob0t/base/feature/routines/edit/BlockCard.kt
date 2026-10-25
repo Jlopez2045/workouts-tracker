@@ -15,31 +15,22 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.xrob0t.base.core.designsystem.component.BlockRail
 import dev.xrob0t.base.core.designsystem.component.Eyebrow
 import dev.xrob0t.base.core.model.ExerciseId
-import dev.xrob0t.base.core.model.RestStepDraft
 import dev.xrob0t.base.core.model.RoutineBlockDraft
-import dev.xrob0t.base.core.model.WorkStepDraft
 import dev.xrob0t.base.feature.routines.R
 
 /**
@@ -48,6 +39,10 @@ import dev.xrob0t.base.feature.routines.R
  * The card is flat — a hairline-separated section on the page rather than a
  * floating surface. Elevation would imply these are independent objects; they
  * are consecutive parts of one plan, and the rail is what says so.
+ *
+ * A block is one item of the editor's lazy list. A set per item was measured
+ * and lost: each lazy item carries a fixed composition cost, and paying it for
+ * every set made scrolling and typing slower than composing a block at once.
  */
 @Composable
 internal fun BlockCard(
@@ -57,9 +52,8 @@ internal fun BlockCard(
     isFirst: Boolean,
     isLast: Boolean,
     actions: BlockActions,
+    onOpenSheet: (EditorSheet) -> Unit,
 ) {
-    var editingNotes by remember { mutableStateOf(false) }
-
     Column(
         Modifier
             .fillMaxWidth()
@@ -77,27 +71,19 @@ internal fun BlockCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { editingNotes = true }
+                    .clickable { onOpenSheet(EditorSheet.Notes(index)) }
                     .padding(start = 16.dp, end = 16.dp, top = 2.dp),
             )
         }
 
         BlockRail(modifier = Modifier.padding(top = 10.dp)) {
             Column {
-                StepList(index, block, names, actions)
+                StepList(index, block, names, actions, onOpenSheet)
                 AddRow(index, actions)
             }
         }
 
-        BlockFooter(index, block, isFirst, actions) { editingNotes = true }
-    }
-
-    if (editingNotes) {
-        BlockNotesSheet(
-            current = block.notes,
-            onDismiss = { editingNotes = false },
-            onChange = { actions.onNotes(index, it) },
-        )
+        BlockFooter(index, isFirst, actions) { onOpenSheet(EditorSheet.Notes(index)) }
     }
 }
 
@@ -146,13 +132,7 @@ private fun BlockHeader(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BlockFooter(
-    index: Int,
-    block: RoutineBlockDraft,
-    isFirst: Boolean,
-    actions: BlockActions,
-    onEditNotes: () -> Unit,
-) {
+private fun BlockFooter(index: Int, isFirst: Boolean, actions: BlockActions, onEditNotes: () -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.padding(start = 28.dp, end = 12.dp, top = 2.dp),
@@ -188,41 +168,34 @@ private fun StepList(
     block: RoutineBlockDraft,
     names: Map<ExerciseId, String>,
     actions: BlockActions,
+    onOpenSheet: (EditorSheet) -> Unit,
 ) {
-    var setNumber = 0
-    block.steps.forEachIndexed { stepIndex, step ->
-        val move = StepMove(
-            canUp = stepIndex > 0,
-            canDown = stepIndex < block.steps.lastIndex,
-            onMove = { delta -> actions.onMoveStep(blockIndex, stepIndex, delta) },
-        )
+    stepRows(block.steps).forEach { row ->
+        val move = StepMove(row.at.canUp, row.at.canDown) { delta ->
+            actions.onMoveStep(blockIndex, row.at.stepIndex, delta)
+        }
 
-        when (step) {
-            is WorkStepDraft -> {
-                val previous = block.steps.getOrNull(stepIndex - 1) as? WorkStepDraft
+        when (row) {
+            is StepRow.Work ->
                 WorkStepRow(
-                    index = setNumber++,
-                    step = step,
-                    exerciseName = names[step.exerciseId].orEmpty(),
+                    setNumber = row.setNumber,
+                    step = row.step,
+                    exerciseName = names[row.step.exerciseId].orEmpty(),
                     move = move,
-                    // Repeating the exercise name on every set of a straight
-                    // exercise is noise; showing it only when it changes is what
-                    // makes a mechanical drop set jump off the page.
-                    showExercise = previous == null || previous.exerciseId != step.exerciseId,
-                    onPickExercise = { actions.onPickStepExercise(blockIndex, stepIndex) },
-                    onTypeChange = { actions.onWorkType(blockIndex, stepIndex, it) },
-                    onEffortChange = { actions.onEffort(blockIndex, stepIndex, it) },
-                    onLoadChange = { actions.onLoad(blockIndex, stepIndex, it) },
-                    onRemove = { actions.onRemoveStep(blockIndex, stepIndex) },
+                    showExercise = row.showExercise,
+                    onPickExercise = { actions.onPickStepExercise(blockIndex, row.at.stepIndex) },
+                    onEdit = { onOpenSheet(EditorSheet.Step(blockIndex, row.at.stepIndex, it)) },
+                    onRemove = { actions.onRemoveStep(blockIndex, row.at.stepIndex) },
                 )
-            }
 
-            is RestStepDraft ->
+            is StepRow.Rest ->
                 RestStepRow(
-                    step = step,
+                    step = row.step,
                     move = move,
-                    onDurationChange = { actions.onRestDuration(blockIndex, stepIndex, it.inWholeSeconds.toInt()) },
-                    onRemove = { actions.onRemoveStep(blockIndex, stepIndex) },
+                    onDurationChange = {
+                        actions.onRestDuration(blockIndex, row.at.stepIndex, it.inWholeSeconds.toInt())
+                    },
+                    onRemove = { actions.onRemoveStep(blockIndex, row.at.stepIndex) },
                 )
         }
     }
@@ -262,8 +235,3 @@ private fun RoutineBlockDraft.title(names: Map<ExerciseId, String>): String = wh
     label.isNotBlank() -> label
     else -> exerciseIds.mapNotNull(names::get).joinToString(" + ").ifBlank { "—" }
 }
-
-internal fun Int.formatClock(): String = "%d:%02d".format(this / SECONDS_PER_MINUTE, this % SECONDS_PER_MINUTE)
-
-private const val SECONDS_PER_MINUTE = 60
-private val ROUND_OPTIONS = listOf(1, 2, 3, 4, 5, 6, 8, 10)

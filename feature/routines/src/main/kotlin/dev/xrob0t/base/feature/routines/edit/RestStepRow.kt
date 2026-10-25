@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import dev.xrob0t.base.core.designsystem.theme.NumberStyleSmall
 import dev.xrob0t.base.core.model.RestStepDraft
 import dev.xrob0t.base.feature.routines.R
+import dev.xrob0t.base.feature.routines.formatRest
 import kotlin.time.Duration
 
 /**
@@ -62,7 +63,7 @@ internal fun RestStepRow(
             ),
         ) {
             Text(
-                text = stringResource(R.string.routine_edit_rest, seconds.formatClock()),
+                text = stringResource(R.string.routine_edit_rest, seconds.formatRest()),
                 style = NumberStyleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -70,7 +71,7 @@ internal fun RestStepRow(
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             RoutineEditViewModel.REST_PRESETS.forEach { preset ->
                 DropdownMenuItem(
-                    text = { Text(preset.inWholeSeconds.toInt().formatClock()) },
+                    text = { Text(preset.inWholeSeconds.toInt().formatRest()) },
                     onClick = {
                         open = false
                         onDurationChange(preset)

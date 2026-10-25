@@ -6,20 +6,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -114,22 +115,25 @@ fun ValueChip(
  */
 @Composable
 fun BlockRail(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    // IntrinsicSize.Min gives the Row a real height, which is what lets the rail
-    // stretch to the height of the content beside it. Without it `weight(1f)` on
-    // a vertical Box resolves to zero and the rail silently disappears.
-    Row(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(RAIL_WIDTH.dp),
-        ) {
-            Box(
-                Modifier
-                    .width(2.dp)
-                    .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.outline, RoundedCornerShape(1.dp)),
-            )
-        }
-        Box(Modifier.weight(1f)) { content() }
+    val color = MaterialTheme.colorScheme.outline
+    // Drawn behind the content rather than laid out beside it. A sibling rail
+    // only learns the content's height through an IntrinsicSize.Min pass, which
+    // measured every step of every block — every text in it — twice per layout.
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val stroke = RAIL_STROKE.dp.toPx()
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset((RAIL_WIDTH.dp.toPx() - stroke) / 2, 0f),
+                    size = Size(stroke, size.height),
+                    cornerRadius = CornerRadius(stroke / 2),
+                )
+            }
+            .padding(start = RAIL_WIDTH.dp),
+    ) {
+        content()
     }
 }
 
@@ -164,3 +168,4 @@ fun Hairline(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorSc
 }
 
 private const val RAIL_WIDTH = 28
+private const val RAIL_STROKE = 2

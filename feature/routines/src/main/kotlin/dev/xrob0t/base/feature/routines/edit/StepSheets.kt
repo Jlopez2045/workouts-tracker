@@ -29,6 +29,7 @@ import dev.xrob0t.base.core.model.EffortTarget
 import dev.xrob0t.base.core.model.Grams
 import dev.xrob0t.base.core.model.LoadTarget
 import dev.xrob0t.base.core.model.WorkSetType
+import dev.xrob0t.base.core.model.WorkStepDraft
 import dev.xrob0t.base.feature.routines.R
 import dev.xrob0t.base.feature.routines.formatKg
 import dev.xrob0t.base.feature.routines.labelRes
@@ -69,6 +70,39 @@ internal fun BlockNotesSheet(current: String, onDismiss: () -> Unit, onChange: (
             minLines = 2,
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+/** Which cell of a set row is being edited. */
+internal enum class StepField { Type, Effort, Load }
+
+/**
+ * Opens the sheet the tapped cell asked for.
+ *
+ * Only the set-type sheet closes on choice — it is one tap and it is done. Target
+ * and load must stay open, because picking their *kind* is only half the job and
+ * the value is typed afterwards; dismissing on change closed the sheet on the
+ * first keystroke.
+ */
+@Composable
+internal fun StepEditor(
+    field: StepField,
+    step: WorkStepDraft,
+    onDismiss: () -> Unit,
+    onTypeChange: (WorkSetType) -> Unit,
+    onEffortChange: (EffortTarget) -> Unit,
+    onLoadChange: (LoadTarget) -> Unit,
+) {
+    when (field) {
+        StepField.Type ->
+            SetTypeSheet(step.type, onDismiss) {
+                onTypeChange(it)
+                onDismiss()
+            }
+
+        StepField.Effort -> EffortSheet(step.effort, onDismiss, onEffortChange)
+
+        StepField.Load -> LoadSheet(step.load, onDismiss, onLoadChange)
     }
 }
 

@@ -17,10 +17,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,8 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.xrob0t.base.core.designsystem.component.ValueChip
 import dev.xrob0t.base.core.designsystem.theme.NumberStyleSmall
-import dev.xrob0t.base.core.model.EffortTarget
-import dev.xrob0t.base.core.model.LoadTarget
 import dev.xrob0t.base.core.model.WorkSetType
 import dev.xrob0t.base.core.model.WorkStepDraft
 import dev.xrob0t.base.feature.routines.R
@@ -47,21 +41,20 @@ import dev.xrob0t.base.feature.routines.shortText
  *
  * Warm-up sets are dimmed: they are not the work, and a ramp should recede so
  * the working sets read first.
+ *
+ * A tapped cell only reports [StepField]; the screen owns the sheet it opens.
  */
 @Composable
 internal fun WorkStepRow(
-    index: Int,
+    setNumber: Int,
     step: WorkStepDraft,
     exerciseName: String,
     move: StepMove,
     showExercise: Boolean,
     onPickExercise: () -> Unit,
-    onTypeChange: (WorkSetType) -> Unit,
-    onEffortChange: (EffortTarget) -> Unit,
-    onLoadChange: (LoadTarget) -> Unit,
+    onEdit: (StepField) -> Unit,
     onRemove: () -> Unit,
 ) {
-    var editing by remember { mutableStateOf<StepField?>(null) }
     val dim = step.type == WorkSetType.WARMUP
 
     Column(Modifier.fillMaxWidth().padding(end = 4.dp)) {
@@ -82,61 +75,20 @@ internal fun WorkStepRow(
         }
 
         StepCells(
-            index = index,
+            setNumber = setNumber,
             step = step,
             dim = dim,
             move = move,
-            onEdit = { editing = it },
+            onEdit = onEdit,
             onRemove = onRemove,
         )
-    }
-
-    StepEditor(
-        field = editing,
-        step = step,
-        onDismiss = { editing = null },
-        onTypeChange = onTypeChange,
-        onEffortChange = onEffortChange,
-        onLoadChange = onLoadChange,
-    )
-}
-
-/**
- * Opens whichever sheet the tapped cell asked for, and nothing when none did.
- *
- * Only the set-type sheet closes on choice — it is one tap and it is done. Target
- * and load must stay open, because picking their *kind* is only half the job and
- * the value is typed afterwards; dismissing on change closed the sheet on the
- * first keystroke.
- */
-@Composable
-private fun StepEditor(
-    field: StepField?,
-    step: WorkStepDraft,
-    onDismiss: () -> Unit,
-    onTypeChange: (WorkSetType) -> Unit,
-    onEffortChange: (EffortTarget) -> Unit,
-    onLoadChange: (LoadTarget) -> Unit,
-) {
-    when (field) {
-        StepField.Type ->
-            SetTypeSheet(step.type, onDismiss) {
-                onTypeChange(it)
-                onDismiss()
-            }
-
-        StepField.Effort -> EffortSheet(step.effort, onDismiss, onEffortChange)
-
-        StepField.Load -> LoadSheet(step.load, onDismiss, onLoadChange)
-
-        null -> Unit
     }
 }
 
 /** The fixed columns: index, type, target, load. Same widths on every row. */
 @Composable
 private fun StepCells(
-    index: Int,
+    setNumber: Int,
     step: WorkStepDraft,
     dim: Boolean,
     move: StepMove,
@@ -149,7 +101,7 @@ private fun StepCells(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
     ) {
         Text(
-            text = "${index + 1}",
+            text = "$setNumber",
             style = NumberStyleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (dim) 0.5f else 1f),
             modifier = Modifier.width(16.dp),
@@ -220,6 +172,3 @@ private fun ArrowButton(
         )
     }
 }
-
-/** Which cell of the row is currently being edited. */
-private enum class StepField { Type, Effort, Load }

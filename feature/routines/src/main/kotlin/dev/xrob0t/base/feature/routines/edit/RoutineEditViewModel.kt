@@ -11,13 +11,10 @@ import dev.xrob0t.base.core.data.repository.ExerciseRepository
 import dev.xrob0t.base.core.data.repository.RoutineRepository
 import dev.xrob0t.base.core.model.DataError
 import dev.xrob0t.base.core.model.DataResult
-import dev.xrob0t.base.core.model.EffortTarget
 import dev.xrob0t.base.core.model.Exercise
 import dev.xrob0t.base.core.model.ExerciseId
-import dev.xrob0t.base.core.model.LoadTarget
 import dev.xrob0t.base.core.model.RoutineDraft
 import dev.xrob0t.base.core.model.RoutineId
-import dev.xrob0t.base.core.model.WorkSetType
 import dev.xrob0t.base.feature.routines.R
 import dev.xrob0t.base.feature.routines.RoutineEditRoute
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -44,6 +40,23 @@ sealed interface PickerTarget {
     data class Step(val blockIndex: Int, val stepIndex: Int) : PickerTarget
 }
 
+/**
+ * Every exercise a step can name, and the names by id.
+ *
+ * Built once when the catalogue loads, so each `copy()` of the state carries the
+ * same instance. Equality is identity on purpose: a block card skips
+ * recomposition only while it is handed the very same map, and a getter that
+ * rebuilt it redrew every block on every keystroke.
+ */
+@Immutable
+class ExerciseCatalogue(val exercises: List<Exercise>) {
+    val names: Map<ExerciseId, String> = exercises.associate { it.id to it.name }
+
+    companion object {
+        val EMPTY = ExerciseCatalogue(emptyList())
+    }
+}
+
 @Immutable
 data class RoutineEditUiState(
     val draft: RoutineDraft,
@@ -52,11 +65,9 @@ data class RoutineEditUiState(
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val error: DataError? = null,
-    val pickerExercises: List<Exercise> = emptyList(),
+    val catalogue: ExerciseCatalogue = ExerciseCatalogue.EMPTY,
     val pickerTarget: PickerTarget? = null,
 ) {
-    val exerciseNames: Map<ExerciseId, String> get() = pickerExercises.associate { it.id to it.name }
-
     val canSave: Boolean get() = !isSaving && !isLoading && draft.localError() == null
 
     @get:StringRes
@@ -86,7 +97,9 @@ class RoutineEditViewModel @Inject constructor(
             when (val result = exercises.observeCatalogue().first()) {
                 is DataResult.Success ->
                     _uiState.update { state ->
-                        state.copy(pickerExercises = result.data.flatMap { listOf(it.root) + it.variants })
+                        state.copy(
+                            catalogue = ExerciseCatalogue(result.data.flatMap { listOf(it.root) + it.variants }),
+                        )
                     }
 
                 is DataResult.Failure -> _uiState.update { it.copy(error = result.error) }
