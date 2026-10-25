@@ -9,12 +9,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -319,13 +323,17 @@ private fun RirRow(current: Double?, ghost: Double?, onRir: (Double?) -> Unit) {
  * Counting **up** rather than down on purpose: the plan is a target, not a rule,
  * and a timer that hits zero and stops implies you were late. The planned figure
  * sits beside it so overshooting is visible without being scolded.
+ *
+ * The alarm at the plan is not rung from here: this card is not on screen when
+ * the phone is locked, which is when the alarm matters most. `RestAlarmSync`
+ * schedules it with the system; this card only offers to stop it.
  */
 @Composable
 internal fun RestCard(
     step: SessionStep.Rest,
     startedAtUtcMillis: Long?,
+    isAlarmRinging: Boolean,
     actions: SessionActions,
-    onPlanReached: () -> Unit = rememberRestChime(),
 ) {
     val planned = step.planned.inWholeSeconds.toInt()
 
@@ -342,11 +350,7 @@ internal fun RestCard(
 
         while (coroutineContext.isActive) {
             delay(TICK_MILLIS)
-            val now = startedAtUtcMillis.elapsedSeconds()
-            // Fires on the crossing only, so the rest keeps counting up but
-            // announces itself once.
-            if (elapsed < planned && now >= planned) onPlanReached()
-            elapsed = now
+            elapsed = startedAtUtcMillis.elapsedSeconds()
         }
     }
 
@@ -371,7 +375,31 @@ internal fun RestCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        if (isAlarmRinging) StopAlarmButton(actions.onSilenceAlarm)
         RestActions(elapsed, actions)
+    }
+}
+
+/**
+ * Silences the alarm and leaves the rest running.
+ *
+ * Its own button rather than a side effect of Log rest: the alarm says the plan
+ * is up, not that you are ready, and a few more seconds before the next set
+ * should not cost a ringing phone.
+ */
+@Composable
+private fun StopAlarmButton(onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+        ),
+        // The log button's shape and height: as big a target, for the same chalked hands.
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(56.dp).testTag("session:stopAlarm"),
+    ) {
+        Text(stringResource(R.string.session_stop_alarm))
     }
 }
 

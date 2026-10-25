@@ -6,6 +6,7 @@
     <string name="session_finish_body">It will be saved to your history. Discard throws it away instead.</string>
     <string name="session_log">Log set</string>
     <string name="session_log_rest">Log rest</string>
+    <string name="session_stop_alarm">Stop alarm</string>
     <string name="session_update">Update set</string>
     <string name="session_skip">Skip</string>
     <string name="session_swap">Swap</string>

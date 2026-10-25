@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Channels, as the system's notification settings list them. -->
+    <string name="alarm_channel_running">Rest timer</string>
+    <string name="alarm_channel_running_description">The rest clock, on the lock screen while you rest.</string>
+    <string name="alarm_channel_ringing">Rest alarm</string>
+    <string name="alarm_channel_ringing_description">Rings when a rest reaches its planned length, until you stop it.</string>
+
+    <string name="alarm_running_title">Resting</string>
+    <string name="alarm_ringing_title">Rest is over</string>
+    <!-- The planned length of the rest, e.g. "Planned 2:00". -->
+    <string name="alarm_planned">Planned %1$s</string>
+    <string name="alarm_stop">Stop</string>
+</resources>

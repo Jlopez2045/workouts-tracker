@@ -18,4 +18,7 @@ dependencies {
     // this module. `:core:drive` is still the only module that names
     // `com.google.android.gms`; this screen sees two interfaces and a token.
     api(projects.core.drive)
+
+    // The rest alarm's sound, chosen here and played by the alarm.
+    implementation(projects.core.alarm)
 }

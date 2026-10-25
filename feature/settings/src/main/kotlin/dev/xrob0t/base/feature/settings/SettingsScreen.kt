@@ -35,8 +35,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +49,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.xrob0t.base.core.alarm.AlarmTone
+import dev.xrob0t.base.core.alarm.PickAlarmTone
+import dev.xrob0t.base.core.alarm.isRestCardBlocked
+import dev.xrob0t.base.core.alarm.restCardSettingsIntent
 import dev.xrob0t.base.core.designsystem.component.Eyebrow
 import dev.xrob0t.base.core.designsystem.theme.AppTheme
 import dev.xrob0t.base.core.designsystem.theme.ThemePreviews
@@ -57,10 +66,16 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
+    alarmTone: AlarmToneViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val diagnosticsEnabled by viewModel.isDiagnosticsEnabled.collectAsStateWithLifecycle()
     val launchers = rememberSettingsLaunchers(viewModel)
+    val restTimer = rememberRestTimerSettings(alarmTone)
+    val context = LocalContext.current
+    val pickTone = rememberLauncherForActivityResult(PickAlarmTone()) { picked ->
+        picked?.let(alarmTone::onChosen)
+    }
 
     // Export runs first and hands back the JSON; only then is there something to
     // save, so the picker opens once the work is done rather than before it.
@@ -86,8 +101,36 @@ internal fun SettingsScreen(
         onDriveBackupChosen = viewModel::onDriveBackupChosen,
         onDriveBackupsDismissed = viewModel::onDriveBackupsDismissed,
         onDiagnosticsChanged = viewModel::onDiagnosticsChanged,
+        restTimer = restTimer,
+        onPickAlarmTone = { pickTone.launch(restTimer.tone) },
+        onAllowRestCard = { context.startActivity(context.restCardSettingsIntent()) },
         modifier = modifier,
     )
+}
+
+/** What the rest timer section shows, gathered from the tone and the notification settings. */
+@Immutable
+internal data class RestTimerSettings(
+    val tone: AlarmTone = AlarmTone.DeviceAlarm,
+    val toneTitle: String? = null,
+    val isCardBlocked: Boolean = false,
+)
+
+@Composable
+private fun rememberRestTimerSettings(alarmTone: AlarmToneViewModel): RestTimerSettings {
+    val context = LocalContext.current
+    val tone by alarmTone.tone.collectAsStateWithLifecycle()
+    val title by alarmTone.title.collectAsStateWithLifecycle()
+    var isCardBlocked by remember { mutableStateOf(context.isRestCardBlocked()) }
+
+    // Read again on every return, because the way to fix it is a trip to the
+    // system's notification settings and back.
+    LifecycleResumeEffect(context) {
+        isCardBlocked = context.isRestCardBlocked()
+        onPauseOrDispose {}
+    }
+
+    return RestTimerSettings(tone, title, isCardBlocked)
 }
 
 /**
@@ -170,6 +213,9 @@ internal fun SettingsContent(
     onDriveBackupsDismissed: () -> Unit,
     diagnosticsEnabled: Boolean,
     onDiagnosticsChanged: (Boolean) -> Unit,
+    restTimer: RestTimerSettings,
+    onPickAlarmTone: () -> Unit,
+    onAllowRestCard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -204,6 +250,7 @@ internal fun SettingsContent(
         ) {
             DriveSection(uiState, onDriveBackup, onDriveRestore)
             BackupSection(uiState, onExport, onImport)
+            RestTimerSection(restTimer, onPickAlarmTone, onAllowRestCard)
             DiagnosticsSection(diagnosticsEnabled, onDiagnosticsChanged)
         }
     }
@@ -281,6 +328,62 @@ private fun BackupSection(uiState: SettingsUiState, onExport: () -> Unit, onImpo
     ) {
         Text(stringResource(R.string.settings_import))
     }
+}
+
+/**
+ * How the alarm at the end of a rest sounds, and whether it can reach the lock screen.
+ *
+ * The warning appears only when the card is off, because that is the one setting
+ * that quietly breaks the feature: the alarm still rings, with no Stop button
+ * anywhere outside the app.
+ */
+@Composable
+private fun RestTimerSection(restTimer: RestTimerSettings, onPickTone: () -> Unit, onAllowCard: () -> Unit) {
+    Eyebrow(stringResource(R.string.settings_rest_timer), Modifier.padding(top = 16.dp))
+
+    Text(
+        text = stringResource(R.string.settings_rest_timer_explainer),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onPickTone)
+            .padding(vertical = 8.dp)
+            .testTag("settings:alarmTone"),
+    ) {
+        Text(stringResource(R.string.settings_alarm_sound), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = restTimer.toneLabel(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+
+    if (restTimer.isCardBlocked) {
+        Text(
+            text = stringResource(R.string.settings_rest_card_blocked),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+        OutlinedButton(
+            onClick = onAllowCard,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth().testTag("settings:allowRestCard"),
+        ) {
+            Text(stringResource(R.string.settings_rest_card_allow))
+        }
+    }
+}
+
+@Composable
+private fun RestTimerSettings.toneLabel(): String = when (tone) {
+    AlarmTone.DeviceAlarm -> toneTitle?.let { stringResource(R.string.settings_alarm_sound_device_named, it) }
+        ?: stringResource(R.string.settings_alarm_sound_device)
+
+    is AlarmTone.Picked -> toneTitle ?: stringResource(R.string.settings_alarm_sound_unknown)
 }
 
 /**
@@ -426,6 +529,9 @@ private fun SettingsContentPreview() {
             onDriveBackupsDismissed = {},
             diagnosticsEnabled = true,
             onDiagnosticsChanged = {},
+            restTimer = RestTimerSettings(toneTitle = "Cesium", isCardBlocked = true),
+            onPickAlarmTone = {},
+            onAllowRestCard = {},
         )
     }
 }

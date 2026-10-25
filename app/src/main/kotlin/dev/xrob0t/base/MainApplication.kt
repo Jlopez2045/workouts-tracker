@@ -8,6 +8,7 @@ import dev.xrob0t.base.core.observability.SentryInitializer
 import dev.xrob0t.base.core.observability.Telemetry
 import dev.xrob0t.base.core.observability.TelemetryConfig
 import dev.xrob0t.base.core.observability.TelemetryConsent
+import dev.xrob0t.base.feature.session.RestAlarmSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -18,9 +19,12 @@ import javax.inject.Inject
  * `@HiltAndroidApp` is what triggers Dagger's code generation for the whole
  * dependency graph — it must sit on the Application class and nowhere else.
  *
- * The only work here is starting telemetry and seeding the exercise catalogue.
- * The seed is launched on the application scope rather than awaited: it touches
- * the database off the main thread and no frame waits for it. Everything else
+ * The only work here is starting telemetry, seeding the exercise catalogue and
+ * keeping the rest alarm in step with the workout in progress. Both are launched
+ * on the application scope rather than awaited: they touch the database off the
+ * main thread and no frame waits for them. The alarm has to start here rather
+ * than on the session screen, because the process it must outlive is this one,
+ * and the screen is the part of it least likely to be running. Everything else
  * belongs in an `androidx.startup.Initializer` or lazy injection, because work
  * in `onCreate` delays cold start directly.
  */
@@ -31,6 +35,9 @@ class MainApplication : Application() {
 
     @Inject
     lateinit var telemetry: Telemetry
+
+    @Inject
+    lateinit var restAlarms: RestAlarmSync
 
     @Inject
     @ApplicationScope
@@ -51,6 +58,7 @@ class MainApplication : Application() {
         scope.launch {
             telemetry.span(SPAN_SEED, "Seed exercise catalogue") { seeder.seedIfEmpty() }
         }
+        scope.launch { restAlarms.run() }
     }
 
     private fun startTelemetry() {

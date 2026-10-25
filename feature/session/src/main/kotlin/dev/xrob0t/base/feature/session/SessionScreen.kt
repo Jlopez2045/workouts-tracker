@@ -1,5 +1,10 @@
 package dev.xrob0t.base.feature.session
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,11 +50,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.xrob0t.base.core.designsystem.component.Eyebrow
@@ -82,15 +89,20 @@ internal fun SessionScreen(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SessionViewModel = hiltViewModel(),
+    alarm: RestAlarmViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isAlarmRinging by alarm.isRinging.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.isClosed) {
         if (uiState.isClosed) onDone()
     }
 
+    AskToShowRestAlarm(isLive = uiState.session?.isFinished == false)
+
     SessionContent(
         uiState = uiState,
+        isAlarmRinging = isAlarmRinging,
         actions = SessionActions(
             onLog = viewModel::onLogSet,
             onDraft = viewModel::onDraft,
@@ -107,10 +119,32 @@ internal fun SessionScreen(
             onSwap = viewModel::onSwap,
             onFinish = viewModel::onFinish,
             onDiscard = viewModel::onDiscard,
+            onSilenceAlarm = alarm::onSilence,
             onBack = onDone,
         ),
         modifier = modifier,
     )
+}
+
+/**
+ * Asks, once a workout is under way, to show the rest alarm on the lock screen.
+ *
+ * Asked here rather than at launch: this is the moment the question makes sense,
+ * and the one place a "no" is understood — the alarm still rings, it just has no
+ * card to stop it from. Android 12 and below need no asking.
+ */
+@Composable
+private fun AskToShowRestAlarm(isLive: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    LaunchedEffect(isLive) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (isLive && !granted) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 }
 
 internal data class SessionActions(
@@ -129,12 +163,18 @@ internal data class SessionActions(
     val onSwap: (ExerciseId) -> Unit,
     val onFinish: () -> Unit,
     val onDiscard: () -> Unit,
+    val onSilenceAlarm: () -> Unit,
     val onBack: () -> Unit,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SessionContent(uiState: SessionUiState, actions: SessionActions, modifier: Modifier = Modifier) {
+internal fun SessionContent(
+    uiState: SessionUiState,
+    actions: SessionActions,
+    modifier: Modifier = Modifier,
+    isAlarmRinging: Boolean = false,
+) {
     var confirmingFinish by remember { mutableStateOf(false) }
     val session = uiState.session
 
@@ -168,7 +208,7 @@ internal fun SessionContent(uiState: SessionUiState, actions: SessionActions, mo
             when {
                 uiState.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                 session == null -> Unit
-                else -> SessionBody(uiState, session, actions)
+                else -> SessionBody(uiState, session, isAlarmRinging, actions)
             }
         }
     }
@@ -216,6 +256,7 @@ private fun SessionOverlays(
 private fun SessionBody(
     uiState: SessionUiState,
     session: dev.xrob0t.base.core.model.WorkoutSession,
+    isAlarmRinging: Boolean,
     actions: SessionActions,
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -229,7 +270,7 @@ private fun SessionBody(
         } else {
             when (val step = uiState.current) {
                 is SessionStep.Work -> WorkCard(uiState, step, actions)
-                is SessionStep.Rest -> RestCard(step, uiState.restStartedAtUtcMillis, actions)
+                is SessionStep.Rest -> RestCard(step, uiState.restStartedAtUtcMillis, isAlarmRinging, actions)
                 null -> AllDoneCard(actions)
             }
         }

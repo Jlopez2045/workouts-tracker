@@ -124,5 +124,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.hilt.android.testing)
+    // RestAlarmTest drives the alarm directly; `:app` itself reaches it only through `:feature:session`.
+    androidTestImplementation(projects.core.alarm)
     kspAndroidTest(libs.hilt.compiler)
 }

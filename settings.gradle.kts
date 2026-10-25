@@ -39,6 +39,7 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 rootProject.name = "android-base"
 
 include(":app")
+include(":core:alarm")
 include(":core:data")
 include(":core:database")
 include(":core:designsystem")

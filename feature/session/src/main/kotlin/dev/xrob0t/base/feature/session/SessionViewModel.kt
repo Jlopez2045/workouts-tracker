@@ -30,6 +30,7 @@ import dev.xrob0t.base.core.model.Slot
 import dev.xrob0t.base.core.model.WorkSetType
 import dev.xrob0t.base.core.model.WorkoutSession
 import dev.xrob0t.base.core.model.briefing
+import dev.xrob0t.base.core.model.restStartedAt
 import dev.xrob0t.base.core.model.suggest
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -198,18 +199,7 @@ data class SessionUiState(
      * tick at all. It also survives leaving the app — the start is a fact in the
      * database, not a counter in the UI.
      */
-    val restStartedAtUtcMillis: Long?
-        get() {
-            val steps = session?.steps ?: return null
-            val index = steps.indexOfFirst { it.id == current?.id }.takeIf { it > 0 } ?: return null
-
-            return steps.take(index)
-                .asReversed()
-                .filterIsInstance<SessionStep.Work>()
-                .firstOrNull()
-                ?.result
-                ?.completedAtUtcMillis
-        }
+    val restStartedAtUtcMillis: Long? get() = current?.let { step -> session?.restStartedAt(step.id) }
 
     /** The rest planned right before the current set, in seconds; null when no rest leads into it. */
     val plannedRestBefore: Int?

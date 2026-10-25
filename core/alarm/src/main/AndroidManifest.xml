@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      The rest alarm: a rest that reaches its planned length rings like an alarm
+      until it is stopped, and shows on the lock screen while it does.
+
+      The card. Without this, Android 13+ shows nothing, and the alarm is a
+      sound with no Stop button anywhere but inside the app.
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+      Ringing on time with the screen off. An inexact alarm can arrive minutes
+      late once the phone dozes, which for a two-minute rest is no alarm at all.
+      USE_EXACT_ALARM is granted at install on Android 13+; below that,
+      SCHEDULE_EXACT_ALARM is granted by default and RestAlarm falls back to an
+      inexact alarm if the user revokes it.
+    -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+
+    <!--
+      Keeping the sound going once the alarm has fired. `systemExempted` is the
+      type Android names for an app holding an exact-alarm permission that runs a
+      service to continue an alarm in the background.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+
+    <!-- Felt as well as heard: a gym is loud and a phone in a pocket is muffled. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!--
+      Waking the screen to show the card when the phone is locked, as an alarm
+      clock does. Without it the card is still there; the user has to press
+      power to see it.
+    -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
+    <!-- The running rest as a live chip in the status bar on Android 16+. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
+    <application>
+        <service
+            android:name=".RestAlarmService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+    </application>
+
+</manifest>
