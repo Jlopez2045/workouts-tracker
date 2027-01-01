@@ -1,10 +1,61 @@
-# android-base
+# Workouts Tracker
 
-A Kotlin + Compose Android skeleton. No product logic — just the structure,
-wired end to end so the first real feature is a copy-paste away.
+An Android app for lifters that tells you what to do next: when to add weight,
+which muscles are short of work, and whether the programme is working at all.
+Your training log stays on your phone, with no account and no ads.
 
-Verified green: `assembleDebug` (strict), `testDebugUnitTest` (3/3), `lintDebug`,
-`spotlessCheck`.
+![Live workout, dashboard and the progress of one lift](docs/images/hero.webp)
+
+## Screens
+
+| Log a set | Rest | One lift over time |
+|:---:|:---:|:---:|
+| <img src="docs/images/session.webp" width="260" alt="Live workout showing the target, the reps to beat and the last rest"> | <img src="docs/images/rest-dark.webp" width="260" alt="Rest timer in dark mode, with the sets logged so far"> | <img src="docs/images/lift.webp" width="260" alt="Strength index, reps and load of one exercise over six months"> |
+| **Is it working?** | **Plan a routine** | **Keep notes** |
+| <img src="docs/images/lifts.webp" width="260" alt="Progress screen with the programme's verdict and findings from the log"> | <img src="docs/images/editor.webp" width="260" alt="Routine editor with warm-up sets, working sets and rests"> | <img src="docs/images/notes.webp" width="260" alt="Notes with tags and linked exercises"> |
+
+The training data in these screenshots is invented.
+
+## Features
+
+- **Live workout.** Each set shows its target, the reps to beat and how your rest
+  compares with the plan. Swap an exercise or move a block mid-session.
+- **Rest alarm.** Rings at the end of a rest, on the lock screen too, until you
+  stop it.
+- **Double progression.** Once every set tops its rep range, the app names the
+  next weight.
+- **Progress you can trust.** A lift counts as up or down only when the change is
+  larger than normal session-to-session noise.
+- **Weekly sets per muscle**, against a target of 10 to 20 hard sets.
+- **Effort check.** Take a set to failure now and then to see whether the reps in
+  reserve you log are honest.
+- **Routines** with warm-ups, supersets, rep ranges, timed sets and loads in kg,
+  percentages or reps in reserve.
+- **Exercise standards.** Machine settings and tempo are kept with their history,
+  so a change of setup starts a new comparison.
+- **Markdown notes**, linked to exercises. Opens `.md` and `.txt` files.
+- **Health Connect**, optional and read-only: body weight, calories and sleep
+  beside your training.
+- **Backups** to your own Google Drive or to a plain JSON file.
+
+Built with Kotlin, Jetpack Compose, Room, Hilt and Vico. Runs on Android 8.0
+(API 26) and later.
+
+## Getting started
+
+There is no published APK yet, so build it from source. With
+[Nix](https://nixos.org/download/) (flakes enabled) and a phone in USB debugging
+mode:
+
+```bash
+git clone https://github.com/Jlopez2045/workouts-tracker.git
+cd workouts-tracker
+nix develop
+SENTRY_DSN= ./gradlew installFast
+```
+
+The empty `SENTRY_DSN` turns crash reporting off. Without it, your build reports
+to this project's Sentry; see [Observability](#observability).
 
 ## Requirements
 
@@ -26,6 +77,9 @@ handled in the flake and build config:
 - **`aapt2` is overridden** to the Nix-patched binary via `GRADLE_OPTS`. The one
   AGP fetches from Maven is an unpatched ELF and will not exec on NixOS.
 
+Without Nix, JDK 21 and an Android SDK with platform 37.0 and build-tools 37.0.0
+are enough; that is how CI builds it.
+
 Anything else the build needs must be added to `composeAndroidPackages` in
 `flake.nix` — AGP cannot fetch it at build time.
 
@@ -46,7 +100,12 @@ Add `-Pbase.strict=true` to make Kotlin warnings fail the build, as CI does.
 
 ```
 :app                    single Activity, bottom nav bar, nav graph, DI entry point
+ ├─ :feature:dashboard  the week at a glance, and the progress screens
  ├─ :feature:exercises  the exercise catalogue — template for every new feature
+ ├─ :feature:routines   the routine list and editor
+ ├─ :feature:session    the live workout, its coaching, and the history
+ ├─ :feature:notes      Markdown notes: list, reader and editor
+ ├─ :feature:settings   backups, alarm sound and diagnostics
  ├─ :core:designsystem  theme, typography, shared composables
  ├─ :core:data          repositories — the only place exceptions stop
  ├─ :core:database      Room entities, DAOs, migrations, committed schemas
@@ -55,6 +114,9 @@ Add `-Pbase.strict=true` to make Kotlin warnings fail the build, as CI does.
  ├─ :core:drive         Google Drive backup. The only module that names
                         `com.google.android.gms`; everything else sees
                         `DriveBackupStore` and `DriveAuthorizer`
+ ├─ :core:health        Health Connect, read-only. The only module that names
+                        `androidx.health.connect`
+ ├─ :core:alarm         the end-of-rest alarm and its tones
  └─ :core:model         pure Kotlin domain types. No Android dependency at all,
                         so its tests are instant and an `android.*` import here
                         is a compile error rather than a review comment.
@@ -68,7 +130,7 @@ Rules that keep this from degenerating:
 
 - **Features never depend on features.** If two need the same thing, it belongs
   in `:core:`. `:app` is the only module that sees everything.
-- **`:core:designsystem` depends on nothing in this project.** It is a leaf.
+- **`:core:designsystem` depends only on `:core:model`.**
 - **Implementations are `internal`.** Other modules see interfaces only, which
   is what makes substituting a fake in tests a one-line DI change.
 
@@ -81,7 +143,7 @@ Compose UI  ──event──▶  ViewModel  ──suspend/Flow──▶  Reposi
      ◀────StateFlow<UiState>────      ◀────DataResult<T>────
 ```
 
-- **UI state is a sealed interface** (`HomeUiState`), not a bag of booleans.
+- **UI state is a sealed interface** (`ExercisesUiState`), not a bag of booleans.
   Illegal states are unrepresentable and `when` is exhaustiveness-checked.
 - **Errors are values, not exceptions.** Repositories return
   `DataResult<T>`; exceptions are caught at the repository edge and mapped to a
@@ -107,7 +169,6 @@ should be its namespace and its own dependencies — nothing else.
 | `base.android.compose` | Compose compiler, BOM, tooling (debug-only) |
 | `base.hilt` | Hilt via KSP |
 | `base.android.feature` | all of the above + navigation + `:core:` deps |
-
 | `base.jvm.library` | pure-Kotlin module, no Android |
 | `base.room` | Room via KSP, schema export to `schemas/` |
 
@@ -248,9 +309,7 @@ publishing does not require verification, because the scope is non-sensitive.
 - [ ] Replace the debug `signingConfig` in `AndroidApplicationConventionPlugin`
       with a real release key (loaded from an untracked `keystore.properties`).
 - [ ] Replace the placeholder launcher icon in `app/src/main/res/`.
-- [ ] Decide on `dynamicColor` in `AppTheme` — on by default here.
 - [ ] Set `SENTRY_AUTH_TOKEN` in CI so release builds upload their ProGuard
       mapping — without it, release stack traces arrive minified.
 - [ ] Add a baseline profile module (`androidx.baselineprofile`) — typically
       20-30% faster cold start for the cost of one Gradle module.
-- [ ] Add crash reporting and a real data source to `:core:data`.

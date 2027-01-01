@@ -19,6 +19,8 @@ google-services.json
 sentry.properties
 play-store-credentials.json
 service-account*.json
+# Training exports from the app: personal data.
+workouts-*.json
 
 # ---------------------------------------------------------------------------
 # Gradle
